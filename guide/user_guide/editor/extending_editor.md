@@ -212,7 +212,7 @@ Inside a callback, the `HookContext` gives you:
 
 **A callback hears only the editor's own edits:** the Inspector, the gizmo, the menus, the Entities and Assets tabs, undo and redo. Your project's code changing a value while it runs does not call it, in the editor or anywhere else.
 
-> **Example:** a "before" callback refuses a negative `Health::current`. Typing `-5` into the Inspector is refused, and the editor shows a notice. An ECS system in your project that takes health below zero during Play is not affected: that is your project's code, not an editor edit.
+> **Example:** a "before" callback refuses a negative `Health::current`. Typing `-5` into the Inspector is refused, and the editor shows a notice. A system in your project that takes health below zero during Play is not affected: that is your project's code, not an editor edit.
 
 An Inspector drag reports its field edits in two phases. While you drag a slider or a drag value, each change is `FieldEditPhase::Interactive`. When you release it, one last edit is `FieldEditPhase::Committed`. A checkbox, a typed value or a menu action is a single `Committed` edit, and so is a gizmo drag: the gizmo reports one edit with the final value when you release the handle.
 

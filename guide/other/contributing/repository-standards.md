@@ -113,7 +113,7 @@ and the editor, and a change to any of them is `hot_reload`.
 
 | Scope        | Covers                                                                                      |
 | ------------ | ------------------------------------------------------------------------------------------- |
-| `ecs`        | world, entities, components, queries, ECS systems, resources, commands, persistence, macros |
+| `ecs`        | world, entities, components, queries, systems, resources, commands, persistence, macros |
 | `scripting`  | script components and their hooks                                                           |
 | `play_mode`  | Play and Stop: what a session copies, runs and restores                                     |
 | `hot_reload` | watchers, module reloads, function patching, layout fingerprints, generated host crates     |
@@ -140,7 +140,7 @@ extension gets its scope automatically.
 
 - The test-support extension, `extension:test`, usually goes with the
   `test` type.
-- The renderers (`pill_master_renderer` and everything under
+- The renderers (`pill_renderer` and everything under
   `modules/extensions/rendering/`) live in `modules/extensions/`, but the
   host links them itself, so they use `renderer`.
 
@@ -293,10 +293,11 @@ working until someone edits it. That covers changes to:
 - the API of `pill_engine`, the crate every module uses to talk to the
   engine, including its macros (`#[system]`, `#[script]`, ...),
 - the C# API, or the C#/Rust ABI between the bridge and the runtime,
-- a saved format: `.scene`, `.material`, `.theme`, settings assets, `.meta`
+- a saved format: `.scene`, `.material`, `.theme`, asset documents, `.meta`
   files, the editor layout,
-- a `project_settings.yaml` or `editor_settings.yaml` key, or a `PILL_*`
-  environment variable.
+- a `project_settings.yaml` key - including the `host`, `engine` and `editor`
+  entries and a module's `modules.<module>` settings - or a `PILL__`
+  environment variable that overrides one.
 
 Add a `!` and a footer that says what to do:
 

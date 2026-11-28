@@ -70,7 +70,7 @@ The shipping script turns the project's settings into a crate, then builds one s
 
 1. **Clear `RUSTFLAGS`.** This removes `-C prefer-dynamic`. Cargo has no way to make `build.rustflags` depend on the profile, and `--config build.rustflags=[]` does not help, because Cargo merges config arrays instead of replacing them. An empty `RUSTFLAGS` in the environment is the only switch that works, which is why this is a script and not a Cargo alias.
 2. **Generate the shipping bundle.** `devops/tools/generate_shipping_bundle.py` reads `project_settings.yaml` and writes `build/pill_shipping_bundle/`. That crate lists the project and every extension under `modules:` as normal dependencies and exposes them through the static registration contract (`StaticProject`, `StaticModule`). Cargo resolves dependencies before any build script runs, so a `build.rs` could not add dependencies from a YAML file; the generator has to run before Cargo.
-3. **Pack the assets.** The bundle's `build.rs` packs the project's `res`, plus every linked module's `res` and cooked `shader_sources`, with `pill_assets::write_asset_pack_with_roots`. The project's file wins when two have the same name. `res/editor/` is skipped, so editor-only files never ship. The bundle embeds the pack as `StaticProject::asset_pack`, and the player mounts it in the asset store.
+3. **Pack the assets.** The bundle's `build.rs` packs the project's `res`, plus every linked module's `res`, with `pill_assets::write_asset_pack_with_roots`. The project's file wins when two have the same name. `res/editor/` is skipped, so editor-only files never ship. The bundle embeds the pack as `StaticProject::asset_pack`, and the player mounts it in the asset store.
 4. **Build.** `cargo build --package pill_standalone --no-default-features --features shipping` in the `release` profile, or the profile given with `--profile`. The `shipping` feature links `pill_shipping_bundle` and leaves `pill_development_host` out entirely.
 5. **Copy the output.** Cargo's target folder is redirected to `<project>/build/build_meta/pill_build_data`, and the finished files are copied to `<project>/build/<timestamp>/` with a report of sizes and checksums.
 
@@ -122,10 +122,10 @@ The `rendering` feature adds the window and the GPU renderer; everything else is
 
 On `pill_standalone`, `rendering` links `winit` and `pill_input` and turns on rendering in `pill_player` and, in development mode, in `pill_development_host`. The renderer itself is split in two:
 
-- The renderer's **data crate** (`pill_master_renderer_data`: components, assets, pipelines, shaders) is loaded first in every build, headless too. Projects depend on it, so their components exist in both postures.
-- The renderer's **GPU module** (`pill_master_renderer`) is loaded only in a windowed build. It is the only renderer crate that links wgpu.
+- The renderer's **data crate** (`pill_rendering`: components, assets, the pipeline a game selects) is loaded first in every build, headless too. Projects depend on it, so their components exist in both postures.
+- The renderer's **GPU module** (`pill_renderer`) is loaded only in a windowed build. It is the only renderer crate that links wgpu.
 
-The project's `renderer:` key in `project_settings.yaml` picks which renderer is used, and `none` turns rendering off.
+The project's `host.renderer` key in `project_settings.yaml` picks which renderer is used, and `none` turns rendering off.
 
 ## How does the .NET configuration axis work?
 
@@ -152,7 +152,7 @@ The value must be `Release` or `Debug`; `Release` is used when the variable is u
 - `modules/frontends/pill_standalone/Cargo.toml` - the `development`, `shipping`, `rendering`, `profiling` and `metrics` features.
 - `modules/frontends/pill_standalone/src/main.rs` - the mode checks.
 - `modules/frontends/pill_standalone/build.rs` - the profile check and, on Windows, the `std` DLL copy.
-- `modules/build_support/stage_std_dylib.rs` - the shared `std` DLL copy, used by `pill_standalone` and `pill_editor`.
+- `modules/frontends/build_support/stage_std_dylib.rs` - the shared `std` DLL copy, used by `pill_standalone` and `pill_editor`.
 - `modules/hosting/pill_development_host/src/config.rs` - `host_cargo_command`, the recorded host profile and target triple, and `PILL_CSHARP_CONFIGURATION`.
 - `modules/hosting/pill_development_host/src/build_runner.rs` - `apply_cargo_host_overrides` and the private module build folder.
 - `devops/ci_cd/build_shipping.py` - the shipping build.

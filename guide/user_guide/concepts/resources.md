@@ -2,7 +2,7 @@
 
 ## Summary
 
-A resource is a single value that the whole project shares, such as the time, the input state or the project's settings. It belongs to the world rather than to an entity, ECS systems read and write it through `Res<T>` and `ResMut<T>`, and, when it has a shared name, it keeps its value when you save code and the project hot-reloads.
+A resource is a single value that the whole project shares, such as the time, the input state or the project's settings. It belongs to the world rather than to an entity, systems read and write it through `Res<T>` and `ResMut<T>`, and, when it has a shared name, it keeps its value when you save code and the project hot-reloads.
 
 ## At a glance
 
@@ -10,7 +10,7 @@ A resource is a single value that the whole project shares, such as the time, th
 | -------------------------------- | -------------------------------------- | ---------------------------------------------------------------- |
 | How many values exist?           | one per entity that has it             | at most one in the whole world                                   |
 | What does it describe?           | one object: its position, its health   | the project as a whole: time, score, settings                    |
-| How does an ECS system reach it? | `Query<&Health>`, `Query<&mut Health>` | `Res<Score>`, `ResMut<Score>`                                    |
+| How does a system reach it? | `Query<&Health>`, `Query<&mut Health>` | `Res<Score>`, `ResMut<Score>`                                    |
 | How is it declared?              | `#[component]`                         | `#[resource]`                                                    |
 | Does it survive a hot reload?    | yes                                    | yes, when it has a shared name and your module still declares it |
 
@@ -21,9 +21,9 @@ Use a resource when there is exactly one of something and it does not belong to 
 | Use a resource for                                      | Use a component for                          |
 | ------------------------------------------------------- | -------------------------------------------- |
 | the score, the current level, the game mode             | each enemy's health                          |
-| tuning values that ECS systems read (gravity, speeds)   | each object's position and velocity          |
+| tuning values that systems read (gravity, speeds)   | each object's position and velocity          |
 | the input state, the time since the last update         | data a designer places on objects in a scene |
-| a service many ECS systems use, such as the asset store | anything that exists once per object         |
+| a service many systems use, such as the asset store | anything that exists once per object         |
 
 If you find yourself creating a single "manager" entity only to hang one component on it, that data probably wants to be a resource.
 
@@ -76,16 +76,16 @@ Declaring and inserting are different jobs:
 
 The `has_resource` check matters because a project's `init` runs again on **every hot reload** (unless the project splits it with `#[pill_project(register = ...)]`, in which case only `register` repeats). Inserting unconditionally would reset the resource to its starting value each time you save a file.
 
-> **Example:** your project tracks a `Score`. You play for a minute and reach 1200 points, then fix a typo in an ECS system and save. The project reloads and runs its registration again.
+> **Example:** your project tracks a `Score`. You play for a minute and reach 1200 points, then fix a typo in a system and save. The project reloads and runs its registration again.
 >
 > - With the `has_resource` check, `Score` is already there, nothing is inserted, and you still have 1200 points.
 > - Without it, `insert_resource` replaces the value, and the score drops back to 0.
 
 Declaring is not optional, even when the value already exists. A module that stops declaring a resource is telling the engine it no longer owns it, and the engine removes it during the reload. With the attribute this happens only when you delete the type or its declaration.
 
-## How do I use a resource in an ECS system?
+## How do I use a resource in a system?
 
-Add `Res<T>` to read it, or `ResMut<T>` to read and change it, as a parameter of the ECS system:
+Add `Res<T>` to read it, or `ResMut<T>` to read and change it, as a parameter of the system:
 
 ```rust
 // A resource declared like `Score` above: the total time the player has played.
@@ -107,18 +107,18 @@ fn track_play_time(time: Res<Time>, mut play_time: ResMut<PlayTime>) {
 
 Two things to know:
 
-- **`get()` and `get_mut()` return an `Option`.** A resource may not be in the world yet, or may have been removed, so the ECS system decides what to do when it is missing. Returning early, as above, is the usual choice.
+- **`get()` and `get_mut()` return an `Option`.** A resource may not be in the world yet, or may have been removed, so the system decides what to do when it is missing. Returning early, as above, is the usual choice.
 - **`ResMut` tracks changes.** Writing through `get_mut()` marks the resource as changed, so other code can tell it was modified.
 
-Outside an ECS system, for example in a registration function or a test, use the world directly: `world.get_resource::<Score>()` and `world.get_resource_mut::<Score>()`.
+Outside a system, for example in a registration function or a test, use the world directly: `world.get_resource::<Score>()` and `world.get_resource_mut::<Score>()`.
 
-## Can two ECS systems use the same resource at the same time?
+## Can two systems use the same resource at the same time?
 
-Two ECS systems that only **read** a resource can run at the same time. An ECS system that **writes** it always runs on its own.
+Two systems that only **read** a resource can run at the same time. A system that **writes** it always runs on its own.
 
-The scheduler sees each ECS system's parameters: `Res<Score>` counts as a read, `ResMut<Score>` as a write. It never runs a writer together with any other ECS system that reads or writes the same resource. You do not need locks or extra code for this.
+The scheduler sees each system's parameters: `Res<Score>` counts as a read, `ResMut<Score>` as a write. It never runs a writer together with any other system that reads or writes the same resource. You do not need locks or extra code for this.
 
-So take `Res<T>` whenever an ECS system only needs to look at a value. Asking for `ResMut<T>` when you only read stops that ECS system from running alongside others.
+So take `Res<T>` whenever a system only needs to look at a value. Asking for `ResMut<T>` when you only read stops that system from running alongside others.
 
 ## What happens to my resource when the project hot-reloads?
 
@@ -208,13 +208,30 @@ pub struct GameSettings { /* ... */ }
 
 ## How do I give a manager settings the user can edit?
 
-A manager whose tuning should live in a file, like the audio manager's sink counts or physics' gravity, declares a **settings asset**. Its crate implements `SettingsAssetManager` and calls this in its registration, which runs on every generation:
+A manager whose tuning should be tuned per project - the audio manager's sink counts, physics' gravity -
+declares its settings as rows in the project's settings file. The module derives the values struct and
+registers it in its `register` function, which runs on every generation:
 
 ```rust
-world.register_settings_asset_manager::<AudioManager>();
+#[derive(PillSettings)]
+#[pill(module = "pill_audio", group = "audio")]
+pub struct AudioSettings {
+    #[pill(default = 1.0, min = 0.1, max = 10.0,
+           description = "Half the distance between the listener's ears, in world units.")]
+    pub ear_separation: f32,
+}
+
+// In `register`:
+pill_engine::register_settings::<AudioManager>(engine);
 ```
 
-The host then writes `res/settings/<settings_name>.<extension>` the first time, with every default in it, and reads it on each start. While the host runs, an edit to that file is applied at the next frame boundary. A document that does not parse or is refused keeps the current values and logs one warning naming the manager, the file and the reason. Game code can point a manager at another settings asset with `World::bind_manager_settings`.
+The values then live under the module's entry, for example `modules.pill_audio.audio.ear_separation`, in
+`project_settings.yaml`, in the local file beside it, or in a `PILL__…` environment variable. The project file
+is the one file to edit; the engine writes no settings file for you. A value the manager refuses keeps the
+current one and logs one warning naming the field and the reason.
+
+The full walkthrough is in
+[the engine guide](../../engine_guide/concepts/resources.md#manager-resource).
 
 ## What should a resource not contain?
 
@@ -224,7 +241,7 @@ Anything that points into your module's code, because that code is replaced on e
 | -------------------------------------------------------- | ---------------------------------------------- |
 | `&'static str`                                           | `String`                                       |
 | a function pointer or a closure (`fn`, `Box<dyn Fn>`)    | an enum or an id that selects the behaviour    |
-| a trait object (`Box<dyn Trait>`) created by your module | an enum, or plain data that ECS systems act on |
+| a trait object (`Box<dyn Trait>`) created by your module | an enum, or plain data that systems act on |
 | a thread your module starts and does not stop            | the engine's shared thread pool                |
 
 Plain data such as numbers, `String`, `Vec`, maps of plain data, entity ids and asset handles is always safe.
@@ -246,11 +263,11 @@ Extensions add their own, for example `AudioManager` from `pill_audio`, and `Phy
 | ------------------------------------------------------ | --------------------------------------------------------------- |
 | `#[resource]` and its arguments                        | `pill_engine_macros`, `lib.rs`                                  |
 | How declared resources are registered                  | `pill_engine`, `declarations.rs`                                |
-| The `Resource` trait, `shared_name`, `layout_sources`  | `pill_engine_core`, `resource.rs`                               |
-| `insert_resource`, `register_resource`, `get_resource` | `pill_engine_core`, `world/resources.rs`                        |
-| `register_persistable_resource`, snapshots, conversion | `pill_engine_core`, `persistence/resources.rs`                  |
-| Settings assets for managers                           | `pill_engine_core`, `settings.rs` and `manager_settings.rs`     |
-| `Res<T>` and `ResMut<T>`                               | `pill_engine_core`, `query/resource.rs`                         |
+| The `Resource` trait, `shared_name`, `layout_sources`  | `pill_engine_core`, `ecs/resource.rs`                               |
+| `insert_resource`, `register_resource`, `get_resource` | `pill_engine_core`, `ecs/world/resources.rs`                        |
+| `register_persistable_resource`, snapshots, conversion | `pill_engine_core`, `hot_reload/persistence/resources.rs`                  |
+| Settings assets for managers                           | `pill_engine_core`, `settings/project.rs`     |
+| `Res<T>` and `ResMut<T>`                               | `pill_engine_core`, `ecs/query/resource.rs`                         |
 | The layout fingerprint on reload                       | `pill_development_host`, `layout_record.rs`                     |
 | A shared, persistable resource in a real project       | `examples/pills/pills_rust/src/game.rs`, `DemoState`            |
 | A resource with `layout_sources`                       | `pill_physics/modules/runtime/src/manager.rs`, `PhysicsManager` |

@@ -32,7 +32,7 @@ A modular, open-source game engine written in Rust, with projects in Rust or C# 
   <div class="feature" style="border-color: var(--vp-c-brand-1);">
     <a href="introduction/overview">
       <h3>🧊 Overview - Pill 101</h3>
-      <p>How Pill works, explained through the cube example: entities, components, ECS systems, assets.</p>
+      <p>How Pill works, explained through the cube example: entities, components, systems, assets.</p>
     </a>
   </div>
 </div>
@@ -78,7 +78,7 @@ A modular, open-source game engine written in Rust, with projects in Rust or C# 
   <div class="feature">
     <a href="concepts/entities">
       <h3>🧩 Concepts</h3>
-      <p>Entities, components, ECS systems, resources and assets, one page each.</p>
+      <p>Entities, components, systems, resources and assets, one page each.</p>
     </a>
   </div>
   <div class="feature">

@@ -58,9 +58,15 @@ Three kinds of functions can be patched. Each kind is redirected to the new code
 
 | Function kind                                 | How it is marked   | Route                       | Log label       |
 | --------------------------------------------- | ------------------ | --------------------------- | --------------- |
-| ECS system                                    | `#[pill_hot]`      | the engine's registry       | `engine-slot`   |
+| System, marked or not                     | `#[system]`, or registered by call | a dispatch slot the engine keeps per registered system | `engine-slot`   |
+| A system that wants a name of its own         | `#[pill_hot]` (optional) | the same engine slot, plus an entry in the module's hot-patch registry | `engine-slot`   |
 | Plain function or method, prepared for patching | `#[pill_hot_fn]` | a dispatch slot in each DLL | `artifact-slot` |
 | Plain function or method, not marked          | nothing            | overwrite the function's first bytes | `prologue` |
+
+Every system is patchable in a development build without being marked: the engine boxes each system it
+registers through a dispatch slot. `#[pill_hot]` adds a descriptor - the function's path, its address and its
+signature - to the module's own hot-patch registry, and `#[pill_hot(name = "...")]` overrides the derived name.
+`#[pill_hot_fn]` is the attribute a plain function needs.
 
 The routes are explained in [How does the new code reach the running program?](#how-does-the-new-code-reach-the-running-program).
 
@@ -88,7 +94,7 @@ The host removes the bodies of all patchable functions from both the snapshot an
 - If the remaining text is identical, only function bodies changed. The edit can be patched.
 - If anything remains different, something outside a body changed: a signature, a type, a constant, an import or another function. The edit is refused.
 
-> **Example:** you change `speed * 2.0` to `speed * 3.0` inside an ECS system's body. After both bodies are removed, the two versions of the file are identical, so the edit is patched. If you also add a field to a component struct in the same file, the remaining text differs, and the module reloads instead.
+> **Example:** you change `speed * 2.0` to `speed * 3.0` inside a system's body. After both bodies are removed, the two versions of the file are identical, so the edit is patched. If you also add a field to a component struct in the same file, the remaining text differs, and the module reloads instead.
 
 The host and every module's build script find functions with the same scanner, the `pill_hot_scan` crate. Because both use one implementation, they always agree on where a function starts and what name it is registered under. If they disagreed, the functions they disagreed about would silently stop being patchable.
 
@@ -171,11 +177,11 @@ A save that arrives while a patch is compiling stays pending. The host records w
 
 ## How does the new code reach the running program?
 
-The host installs the patch between updates, when no ECS system is running. Before writing anything, it checks that the new function's signature matches the old one. A function whose shape changed is never installed behind call sites that were compiled for the old shape.
+The host installs the patch between updates, when no system is running. Before writing anything, it checks that the new function's signature matches the old one. A function whose shape changed is never installed behind call sites that were compiled for the old shape.
 
 ### What does each route do?
 
-**ECS systems (`engine-slot`).** The scheduler calls ECS systems through the engine's registry. The engine core is one shared DLL, so this registry exists once in the whole process. Replacing one entry reaches every caller.
+**Systems (`engine-slot`).** The scheduler calls systems through the engine's registry. The engine core is one shared DLL, so this registry exists once in the whole process. Replacing one entry reaches every caller.
 
 **`#[pill_hot_fn]` functions (`artifact-slot`).** The attribute makes the function call through a **dispatch slot**: a small pointer that says which code to run. The slot is a static variable, and a static is compiled into every DLL that links the crate. The host therefore asks every DLL that holds a copy to point its own slot at the new code.
 
@@ -240,7 +246,7 @@ The host never writes into a slot itself. It only hands over the address, and ea
 
 A rollback to generation 0 calls the reset export instead. The DLL stores 0 into its slot, and the dispatcher goes back to the body compiled into that DLL.
 
-ECS systems work the same way with one difference: their slot (`HotSlot`) lives in the engine's process-wide `HotPatchRegistry`, not inside each DLL. Each ECS system's boxed closure reads the slot on every call. One write is enough, because the engine core exists once in the process.
+Systems work the same way with one difference: their slot (`HotSlot`) lives in the engine's process-wide `HotPatchRegistry`, not inside each DLL. Each system's boxed closure reads the slot on every call. One write is enough, because the engine core exists once in the process.
 
 ### How does a prologue patch overwrite code?
 
@@ -257,7 +263,7 @@ The write itself is done by `patch_prologue` in the engine core. It runs these s
 5. **Write the jump.** The 12 bytes `48 B8 <8-byte address> FF E0` mean `mov rax, <new address>; jmp rax`. Overwriting `rax` at the start of a function is harmless on Windows x64, because `rax` holds no argument there.
 6. **Restore the page's protection and flush the instruction cache** (`FlushInstructionCache`), so no processor core keeps running the old bytes.
 
-A 12-byte write is not atomic. A thread running inside those bytes during the write could execute half old and half new instructions. That is why the host only patches between updates, when no ECS system is running.
+A 12-byte write is not atomic. A thread running inside those bytes during the write could execute half old and half new instructions. That is why the host only patches between updates, when no system is running.
 
 `prologue_patch_everywhere` does the work in two phases. Phase 1 collects the address of every copy and checks each copy's recorded signature. Phase 2 writes the jumps. If a write still fails in phase 2, the writes already done are undone in reverse order.
 
@@ -283,15 +289,15 @@ The host keeps every patch DLL loaded until the process exits, because nothing r
 
 A hot reload makes the patch unused by the reloaded DLL, but not necessarily by anything else.
 
-The new DLL is built from the current source, which already contains your edit. Its `#[pill_hot_fn]` slots start empty, and its ECS systems get fresh `HotSlot`s whose original code is the new code. So the reloaded DLL itself never points into an old patch.
+The new DLL is built from the current source, which already contains your edit. Its `#[pill_hot_fn]` slots start empty, and its systems get fresh `HotSlot`s whose original code is the new code. So the reloaded DLL itself never points into an old patch.
 
 Other things can still point into the patch after the reload:
 
 - **DLLs that did not reload.** A patch of an extension crate redirects every copy of the function: in the extension DLL, in the project DLL, in other DLLs that link the crate, and in earlier patch DLLs. A reload replaces some of those DLLs, not necessarily all of them.
-- **Retired DLLs in the graveyard.** The graveyard is where a reload keeps retired DLLs until it unloads them. Under the `Bounded` policy, up to `MAX_GRAVEYARD_GENERATIONS` retired DLLs stay loaded, and their slots and jumps still point at patches. Before the graveyard unloads a module DLL, the reload re-points the engine's known function tables (storage columns, resources, assets) at the new DLL. Patches have no such step.
+- **Retired DLLs in the graveyard.** The graveyard is where a reload keeps retired DLLs, and it keeps them mapped for the life of the process. Their slots and jumps still point at patches, and nothing is ever unloaded behind them.
 - **State that survives the reload.** The world survives a hot reload, and a patched body can store an address that points into its own DLL. This is the case that cannot be tracked.
 
-> **Example:** the patched body of `damage()` contains `info!("damage dealt")`. Every log call registers a static **callsite** in the `tracing` registry inside the shared `pill_core.dll/.so`, and that callsite lives in the patch DLL. If the host unloaded the patch, the registry would keep a pointer into freed memory. The renderer module is kept loaded forever (`GraveyardPolicy::KeepAll`) for the same reason.
+> **Example:** the patched body of `damage()` contains `info!("damage dealt")`. Every log call registers a static **callsite** in the `tracing` registry inside the shared `pill_core.dll/.so`, and that callsite lives in the patch DLL. If the host unloaded the patch, the registry would keep a pointer into freed memory. A retired module DLL is kept mapped for the same reason.
 
 Other addresses a patched body can leave behind in surviving state:
 
@@ -299,7 +305,7 @@ Other addresses a patched body can leave behind in surviving state:
 - a function pointer or a closure stored in a resource;
 - a `Box<dyn Trait>` whose vtable lives in the patch DLL.
 
-Rust gives no way to ask "does anything still point into this DLL?". So the host follows the same rule as `KeepAll`: keep every patch for the whole session.
+Rust gives no way to ask "does anything still point into this DLL?". So the host keeps every patch for the whole session, like it keeps every retired module DLL.
 
 ### What does keeping every patch cost, and could patches be unloaded?
 
@@ -307,7 +313,7 @@ The cost is memory. Each patch DLL is small, but it contains its own copy of eve
 
 A patch would be safe to unload only when all of these are true:
 
-1. every DLL whose slots or jumps pointed at it has been unloaded from the graveyard;
+1. every DLL whose slots or jumps pointed at it has been unloaded; since no retired module DLL is ever unloaded, this never becomes true;
 2. no later patch DLL has a copy that points at it;
 3. its code never handed an address to surviving state, such as a log callsite, a string literal or a vtable.
 
@@ -367,12 +373,12 @@ The log line for a failure also says which patch generation is still running, so
 
 ## Configuration
 
-- `PILL_FUNCTION_HOT_PATCHING` - set to `0`, `false`, `no` or `off` to switch hot patching off for a run. Every edit then rebuilds and reloads the module, which keeps a debugger's breakpoints inside ECS system bodies bound. The host reads it once at startup (`switches.rs`).
-- The engine's `development` feature (`pill_engine/development`, forwarded to `pill_engine_core`) - enabled by `pill_development_host`; it turns on the engine's side of patching, such as running ECS systems through the replaceable registry entries.
-- `#[pill_hot]` and `#[pill_hot_fn]` - the attributes that mark ECS systems and plain functions for the slot routes.
+- `PILL__HOST__FUNCTION_HOT_PATCHING` - set to `0`, `false`, `no` or `off` to switch hot patching off for a run. Every edit then rebuilds and reloads the module, which keeps a debugger's breakpoints inside system bodies bound. The host reads it once at startup (`switches.rs`).
+- The engine's `development` feature (`pill_engine/development`, forwarded to `pill_engine_core`) - enabled by `pill_development_host`; it turns on the engine's side of patching, such as running systems through the replaceable registry entries.
+- `#[pill_hot_fn]` marks a plain function for the slot route, and `#[pill_hot]` (optional on a system) adds a named entry to the module's hot-patch registry.
 - `modules/target/hot/rollback.request` - the rollback request file.
 - `modules/hosting/pill_development_host/src/hot_patch/` - the patcher itself; `tests.rs` holds its unit tests.
 - `modules/hosting/pill_hot_scan/` - the source scanner shared with build scripts; it also generates each crate's function inventory.
-- `modules/engine/pill_engine_core/src/hot_patch.rs` - the engine's side: `HotSlot`, `HotPatchRegistry`, `PlainSlot`, `patch_prologue` and `restore_prologue`.
+- `modules/engine/pill_engine_core/src/hot_reload/hot_patch.rs` - the engine's side: `HotSlot`, `HotPatchRegistry`, `PlainSlot`, `patch_prologue` and `restore_prologue`.
 - `modules/engine/pill_engine_macros/src/lib.rs` - `#[pill_hot_fn]` (the dispatcher and its slot) and `pill_hot_resolver!` (the exports the host calls).
 - `devops/tests/test_hot_patch_coverage.py` and `devops/tests/test_patch_bookkeeping.py` - the end-to-end suites.

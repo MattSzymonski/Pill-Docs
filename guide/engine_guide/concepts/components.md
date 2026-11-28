@@ -10,15 +10,15 @@ This is the implementation counterpart of [concepts/components.md](../concepts/c
 
 | Piece                     | What it is                                                                   | Where                                   |
 | ------------------------- | ---------------------------------------------------------------------------- | --------------------------------------- |
-| `Component` trait         | `Send + 'static`, plus optional `shared_name` and `declared_schema_hash`     | `component.rs`                          |
-| `ComponentId`             | `Native(TypeId)`, `Shared(u128)` or `Descriptor(u128)` (C#)                  | `component.rs`                          |
-| `ComponentRegistry`       | `ComponentId` → bit index (0-127), name, recorded layout                     | `component.rs`                          |
-| `ComponentMask`           | one `u128`; bit *n* set means "has component *n*"                            | `component.rs`                          |
-| `Archetype`               | `id`, `component_types`, `component_mask`, `entities`, columns               | `archetype.rs`                          |
-| `ArchetypeId`             | the mask's bits, so the mask *is* the id                                     | `archetype.rs`                          |
-| `ComponentColumn`         | raw aligned buffer + `ColumnLayout` + `ColumnOps` + per-row `ComponentTicks` | `archetype.rs`                          |
-| `ColumnOps`               | `drop_range` function pointer + `trivial_drop` flag                          | `archetype.rs`                          |
-| `StorageFactory`          | per-type recipe for building a column: layout + `ColumnOps`, no closure      | `archetype.rs`                          |
+| `Component` trait         | `Send + 'static`, plus optional `shared_name` and `declared_schema_hash`     | `ecs/component.rs`                          |
+| `ComponentId`             | `Native(TypeId)`, `Shared(u128)` or `Descriptor(u128)` (C#)                  | `ecs/component.rs`                          |
+| `ComponentRegistry`       | `ComponentId` → bit index (0-127), name, recorded layout                     | `ecs/component.rs`                          |
+| `ComponentMask`           | one `u128`; bit *n* set means "has component *n*"                            | `ecs/component.rs`                          |
+| `Archetype`               | `id`, `component_types`, `component_mask`, `entities`, columns               | `ecs/archetype.rs`                          |
+| `ArchetypeId`             | the mask's bits, so the mask *is* the id                                     | `ecs/archetype.rs`                          |
+| `ComponentColumn`         | raw aligned buffer + `ColumnLayout` + `ColumnOps` + per-row `ComponentTicks` | `ecs/archetype.rs`                          |
+| `ColumnOps`               | `drop_range` function pointer + `trivial_drop` flag                          | `ecs/archetype.rs`                          |
+| `StorageFactory`          | per-type recipe for building a column: layout + `ColumnOps`, no closure      | `ecs/archetype.rs`                          |
 | `PillComponentDescriptor` | what `#[component]` submits to the module's `inventory`                      | `pill_engine/src/component_registry.rs` |
 
 ```
@@ -72,9 +72,24 @@ For why a `TypeId` can differ between DLLs, see [linking_technical.md](../levels
 
 `<crate>::<Type>`: the crate the type is compiled in, then the type's own name, with no module path between them. `pill_spline::Spline` stays `pill_spline::Spline` when the type moves to another file, and a shared component registers under that name unless it pins one with `shared = "<prefix>::<Type>"`. A type name must be unique within its crate, and the artifact entry point refuses an artifact that declares one name twice.
 
-The same shape names resources, asset types (`asset_type` in a `.meta` or a standalone document) and the types a module mirrors to C#. The renderer family is the one exception: its components and assets pin the public prefix `pill_master_renderer` even though they are declared across `pill_master_renderer_data` and `pill_renderer_api`, so `pill_master_renderer::Mesh` reads as one product.
+The same shape names resources, asset types (`asset_type` in a `.meta` or a standalone document) and the types a module mirrors to C#. The renderer family is the one exception: its components and assets pin the public prefix `pill_rendering` even though they are declared across `pill_renderer_api` and the data crate, so `pill_rendering::Mesh` reads as one product. The old `pill_master_renderer::` names stay loadable through `former`.
 
 Names used to keep the module path (`pill_physics::components::RigidBodyComponent`). A file written then still loads: a stored name with more than two segments is read as its first and last segment (`type_names::names_same_type`).
+
+### How does a renamed type keep its saved values?
+
+Give it the old name as `former`, repeatable on `#[component]` and `#[resource]`:
+
+```rust
+#[component(shared = "pill_rendering::MeshRendererComponent",
+            former = "pill_master_renderer::MeshRendererComponent",
+            persistable)]
+pub struct MeshRendererComponent { /* ... */ }
+```
+
+A `former` name is one the type was stored under before this one. A scene, a `.meta` or a snapshot written then still names the type by that name, and the name-keyed lookups read it as this type; the next save writes the current name, so the old one dies out on its own.
+
+A `former` name is **not** a second identity. Nothing registers under it, and it does not hash to the type's `ComponentId`: it only lets a stored name find the type that used to answer to it. That is the difference from `shared`, which is the identity every DLL agrees on.
 
 ## Why only 128 component types?
 
@@ -160,7 +175,7 @@ The **persistence name** is the shared name when there is one, and otherwise the
 
 The deserializer merges the saved JSON over `T::default()`'s JSON before decoding. That is why a new field starts at its default and a removed field is ignored. A field whose type changed in a way JSON cannot convert fails to decode, and that value cannot be migrated.
 
-A **stale shared reader** is caught when a query is built: `Query::new` compares the `declared_schema_hash` compiled into the querying DLL with the hash the registry holds. If they differ, the DLL was built against an older layout, so the query matches nothing and logs the refusal once. This is why other modules' ECS systems stop seeing a shared component until they are rebuilt.
+A **stale shared reader** is caught when a query is built: `Query::new` compares the `declared_schema_hash` compiled into the querying DLL with the hash the registry holds. If they differ, the DLL was built against an older layout, so the query matches nothing and logs the refusal once. This is why other modules' systems stop seeing a shared component until they are rebuilt.
 
 The migration exists only in a development build. `persistence::migration`, the column re-home and the C# relayout calls are compiled behind the engine's `development` feature. A shipping build never changes a component's layout while it runs, so it has no code for it. What it keeps is the registration refusals: a shared type that comes back with another layout is refused there too.
 
@@ -168,14 +183,14 @@ The full migration procedure, and what happens to a plain component whose fields
 
 ## How do change ticks work?
 
-Each row records two ticks, and each ECS system remembers the tick it last ran at.
+Each row records two ticks, and each system remembers the tick it last ran at.
 
 - The world keeps one counter, `change_tick`. It is bumped at the start of every update, and again each time a query starts iterating (`iter_mut`, `first`, `par_iter_mut`).
 - A new row gets `added = changed = current tick`.
 - Writing through `Mut<T>` (what `&mut T` in a query yields) sets `changed` to the tick that query's iteration started at, inside `DerefMut`. Reading through `Deref` does not.
-- `Added<T>` and `Changed<T>` compare a row's tick with the ECS system's `last_run` tick, using wrapping arithmetic so the counter can overflow safely.
+- `Added<T>` and `Changed<T>` compare a row's tick with the system's `last_run` tick, using wrapping arithmetic so the counter can overflow safely.
 
-In a parallel batch, several ECS systems cannot safely bump the shared counter at once, so the engine reserves one tick per batch member before dispatch, and `increment_change_tick` returns that reserved tick instead. Each ECS system gets its tick, and its `last_run`, through a thread-local in `pill_core::system_ticks`. The thread-locals live in `pill_core` rather than the engine core because `Query` is generic: its code is compiled into each module, and a thread-local in each module's copy would never see the value the scheduler set.
+In a parallel batch, several systems cannot safely bump the shared counter at once, so the engine reserves one tick per batch member before dispatch, and `increment_change_tick` returns that reserved tick instead. Each system gets its tick, and its `last_run`, through a thread-local in `pill_core::system_ticks`. The thread-locals live in `pill_core` rather than the engine core because `Query` is generic: its code is compiled into each module, and a thread-local in each module's copy would never see the value the scheduler set.
 
 ## Where is this in the code?
 
@@ -183,13 +198,13 @@ All paths are in `modules/engine/` unless noted.
 
 | What                                                                    | Where                                                                                                  |
 | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `Component`, `ComponentId`, `ComponentMask`, `ComponentRegistry`, ticks | `pill_engine_core/src/component.rs`                                                                    |
-| `Archetype`, `ComponentColumn`, `ColumnOps`, `StorageFactory`           | `pill_engine_core/src/archetype.rs`                                                                    |
-| Registration, `get_component`, `add_component`, re-homing               | `pill_engine_core/src/world/components.rs`                                                             |
-| Archetype lookup, entity moves                                          | `pill_engine_core/src/world/mod.rs`                                                                    |
-| Persistable registration, serializers                                   | `pill_engine_core/src/persistence/components.rs`, `registry.rs`                                        |
-| Reload migration of components                                          | `pill_engine_core/src/persistence/migration.rs`                                                        |
-| `Mut<T>` and change marking                                             | `pill_engine_core/src/query/change_detection.rs`                                                       |
+| `Component`, `ComponentId`, `ComponentMask`, `ComponentRegistry`, ticks | `pill_engine_core/src/ecs/component.rs`                                                                    |
+| `Archetype`, `ComponentColumn`, `ColumnOps`, `StorageFactory`           | `pill_engine_core/src/ecs/archetype.rs`                                                                    |
+| Registration, `get_component`, `add_component`, re-homing               | `pill_engine_core/src/ecs/world/components.rs`                                                             |
+| Archetype lookup, entity moves                                          | `pill_engine_core/src/ecs/world/mod.rs`                                                                    |
+| Persistable registration, serializers                                   | `pill_engine_core/src/hot_reload/persistence/components.rs`, `registry.rs`                                        |
+| Reload migration of components                                          | `pill_engine_core/src/hot_reload/persistence/migration.rs`                                                        |
+| `Mut<T>` and change marking                                             | `pill_engine_core/src/ecs/query/change_detection.rs`                                                       |
 | The derive and its attributes                                           | `pill_engine_macros/src/lib.rs`, `derive_pill_component`                                               |
 | `register_all_components`, the component `inventory`                    | `pill_engine/src/component_registry.rs`                                                                |
 | `DeclarationBaseline`, `with_declaration_baseline`                      | `pill_engine/src/declarations.rs`; the host counts it in `pill_development_host/src/native_library.rs` |

@@ -94,15 +94,15 @@ On native targets the crate compiles to nothing: it is gated on `target_arch = "
 **Build** - `devops/tools/build_web.py` regenerates the bundle and that app crate through `devops/tools/generate_shipping_bundle.py --web`, builds them for `wasm32-unknown-unknown`, and leaves the page, `pkg/` and `assets.pillpack` in `<project>/build/web`.
 
 ```powershell
-python devops/tools/build_web.py examples/local/master_renderer_test
+python devops/tools/build_web.py examples/local/renderer_test
 # then serve <project>/build/web over HTTP and open the page
 ```
 ```cmd
-python devops/tools/build_web.py examples/local/master_renderer_test
+python devops/tools/build_web.py examples/local/renderer_test
 REM then serve <project>/build/web over HTTP and open the page
 ```
 ```bash
-python devops/tools/build_web.py examples/local/master_renderer_test
+python devops/tools/build_web.py examples/local/renderer_test
 # then serve <project>/build/web over HTTP and open the page
 ```
 

@@ -10,18 +10,18 @@ This is the implementation counterpart of [concepts/resources.md](../concepts/re
 
 | Piece                                | What it is                                                                                                                                                                         | Where                             |
 | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
-| `Resource` trait                     | `Send + Sync + 'static`, optional `shared_name`                                                                                                                                    | `resource.rs`                     |
-| `ResourceId`                         | `Native(TypeId)` or `Shared(hash of the name)`                                                                                                                                     | `resource.rs`                     |
-| `ErasedResource`                     | the value's allocation, its `TypeId`, size, alignment and an `ErasedResourceOps`                                                                                                   | `resource.rs`                     |
-| `ErasedResourceOps`                  | `drop_in_place` function pointer, size, alignment, `foreign` flag, C# `schema_hash`, the declared `layout_sources`/`layout_dependencies`, and a manager's `settings_asset` surface | `resource.rs`                     |
+| `Resource` trait                     | `Send + Sync + 'static`, optional `shared_name`                                                                                                                                    | `ecs/resource.rs`                     |
+| `ResourceId`                         | `Native(TypeId)` or `Shared(hash of the name)`                                                                                                                                     | `ecs/resource.rs`                     |
+| `ErasedResource`                     | the value's allocation, its `TypeId`, size, alignment and an `ErasedResourceOps`                                                                                                   | `ecs/resource.rs`                     |
+| `ErasedResourceOps`                  | `drop_in_place` function pointer, size, alignment, `foreign` flag, C# `schema_hash`, the declared `layout_sources`/`layout_dependencies`, and a manager's `settings_asset` surface | `ecs/resource.rs`                     |
 | `#[resource]`                        | declares a resource where it is defined; the entry point registers it                                                                                                              | `pill_engine/src/declarations.rs` |
-| `World.resources`                    | `HashMap<ResourceId, ErasedResource>`: the values                                                                                                                                  | `world/mod.rs`                    |
-| `World.resource_ticks`               | `added`/`changed` ticks per resource                                                                                                                                               | `world/mod.rs`                    |
-| `World.resource_factories`           | newest `ErasedResourceOps` per id, for re-homing                                                                                                                                   | `world/mod.rs`                    |
-| `World.resource_registration_stamps` | when each id was last registered, for the reload's "what did this module register?" diff                                                                                           | `world/mod.rs`                    |
-| `World.resource_claim_counts`        | how many modules still own a shared id                                                                                                                                             | `world/mod.rs`                    |
-| `World.shared_resource_claims`       | which Rust type and layout claimed each shared name                                                                                                                                | `world/mod.rs`                    |
-| `Res<T>`, `ResMut<T>`                | ECS system parameters                                                                                                                                                              | `query/resource.rs`               |
+| `World.resources`                    | `HashMap<ResourceId, ErasedResource>`: the values                                                                                                                                  | `ecs/world/mod.rs`                    |
+| `World.resource_ticks`               | `added`/`changed` ticks per resource                                                                                                                                               | `ecs/world/mod.rs`                    |
+| `World.resource_factories`           | newest `ErasedResourceOps` per id, for re-homing                                                                                                                                   | `ecs/world/mod.rs`                    |
+| `World.resource_registration_stamps` | when each id was last registered, for the reload's "what did this module register?" diff                                                                                           | `ecs/world/mod.rs`                    |
+| `World.resource_claim_counts`        | how many modules still own a shared id                                                                                                                                             | `ecs/world/mod.rs`                    |
+| `World.shared_resource_claims`       | which Rust type and layout claimed each shared name                                                                                                                                | `ecs/world/mod.rs`                    |
+| `Res<T>`, `ResMut<T>`                | system parameters                                                                                                                                                              | `ecs/query/resource.rs`               |
 
 ```
  World.resources
@@ -115,16 +115,22 @@ A shared resource's id is `Shared(hash of the name)`, computed with the same FNV
 
 A refusal is recorded as a registration error. On a reload the module's registration then fails and the reload is rolled back; on a first load its entry point fails before `init` runs. Nothing is stored and the ops table is not touched, so a refused generation cannot point the live value at its own code.
 
+### How does a renamed resource keep a snapshot's value?
+
+The same way a component does: `#[pill(former = "old_crate::OldName")]`, repeatable, names a name the value was stored under before this one. A snapshot written then still finds the value, and the next save writes the current name.
+
+A `former` name is not a claim: nothing registers under it, and it does not hash to the resource's id, so it cannot rescue a value whose *identity* changed. It only lets a stored name find the type that used to answer to it.
+
 ## How do `Res<T>` and `ResMut<T>` work?
 
-They are thin wrappers that look the value up when the ECS system asks for it.
+They are thin wrappers that look the value up when the system asks for it.
 
 - `Res<T>::get()` calls `get_resource::<T>()` and returns `Option<&T>`.
 - `ResMut<T>::get_mut()` calls `get_resource_mut_tracked::<T>()` and returns `Option<Mut<T>>`. `Mut` sets the resource's `changed` tick on the first write, the same way it does for components.
 
-The `Option` exists because a resource can be missing: never inserted, removed by a reload, or refused. Neither type fails when the ECS system starts; the ECS system decides what a missing resource means.
+The `Option` exists because a resource can be missing: never inserted, removed by a reload, or refused. Neither type fails when the system starts; the system decides what a missing resource means.
 
-For scheduling, `Res<T>` reports a resource **read** and `ResMut<T>` a resource **write** of `ResourceId::of::<T>()`. Two ECS systems conflict when one writes a resource the other reads or writes (see [systems.md](systems.md#how-are-batches-built)). In debug builds, `ResMut` also adds its id to a mutex-guarded set for the duration of the ECS system, so a scheduler bug that gives two parallel ECS systems the same `ResMut` is caught.
+For scheduling, `Res<T>` reports a resource **read** and `ResMut<T>` a resource **write** of `ResourceId::of::<T>()`. Two systems conflict when one writes a resource the other reads or writes (see [systems.md](systems.md#how-are-batches-built)). In debug builds, `ResMut` also adds its id to a mutex-guarded set for the duration of the system, so a scheduler bug that gives two parallel systems the same `ResMut` is caught.
 
 ## How does a persistable resource survive a struct change?
 
@@ -178,12 +184,12 @@ A C# resource has no Rust type, so it is stored as raw bytes.
 
 ## Which resources does the engine itself manage?
 
-`Engine::process_frame` touches two resources before any ECS system runs, so every ECS system in an update sees the same values:
+`Engine::process_frame` touches two resources before any system runs, so every system in an update sees the same values:
 
 - `Time::advance()` moves the clock forward;
 - `Input::begin_frame()` applies the input events the frontend queued since the last update.
 
-This is done directly rather than by an engine ECS system, because batching follows registration order: an engine ECS system registered after some of the project's would give those ECS systems last update's time.
+This is done directly rather than by an engine system, because batching follows registration order: an engine system registered after some of the project's would give those systems last update's time.
 
 ## Where is this in the code?
 
@@ -191,57 +197,68 @@ All paths are in `modules/engine/pill_engine_core/src/`.
 
 | What                                                                                 | Where                                                                     |
 | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------- |
-| `Resource`, `ResourceId`, `ErasedResource`, `ErasedResourceOps`, `ResHandle`         | `resource.rs`                                                             |
-| `insert_resource`, `register_resource`, claims, `rehome_resources`, `drop_resources` | `world/resources.rs`                                                      |
-| The resource maps on `World`                                                         | `world/mod.rs`                                                            |
-| `Res<T>`, `ResMut<T>`                                                                | `query/resource.rs`                                                       |
-| `SystemParam` implementations and access reporting                                   | `system.rs`                                                               |
-| Persistable resources, snapshots, migration                                          | `persistence/resources.rs`                                                |
+| `Resource`, `ResourceId`, `ErasedResource`, `ErasedResourceOps`, `ResHandle`         | `ecs/resource.rs`                                                             |
+| `insert_resource`, `register_resource`, claims, `rehome_resources`, `drop_resources` | `ecs/world/resources.rs`                                                      |
+| The resource maps on `World`                                                         | `ecs/world/mod.rs`                                                            |
+| `Res<T>`, `ResMut<T>`                                                                | `ecs/query/resource.rs`                                                       |
+| `SystemParam` implementations and access reporting                                   | `systems/system.rs`                                                               |
+| Persistable resources, snapshots, migration                                          | `hot_reload/persistence/resources.rs`                                                |
 | `#[resource]` declarations and `register_all_resources`                              | `modules/engine/pill_engine/src/declarations.rs`                          |
-| `SettingsAssetManager`, `SettingsAssetOps`                                           | `settings.rs`                                                             |
-| Settings bindings, missing files, change detection                                   | `manager_settings.rs`                                                     |
+| `PillSettings`, `ModuleSettings`, `register_settings`                                | `settings/project.rs`                                                     |
+| The settings resolution and its diagnostics                                          | `settings/project.rs`                                                     |
 | Layout fingerprints and the layout-change drop                                       | `modules/hosting/pill_development_host/src/layout_record.rs`, `reload.rs` |
 | `Time` and `Input` updates                                                           | `engine.rs`, `process_frame`                                              |
 | The reload steps that call all of this                                               | `modules/hosting/pill_development_host/src/reload.rs`                     |
 
 ## Manager resource
 
-A **manager** is a resource that owns a subsystem data (eg. particle system, physics system, audio system), such as the audio device or a physics world, and whose tuning lives in a **settings asset** rather than in code. It is stored like any other resource. What makes it special is an extra entry in its per-type function table: the settings surface, `SettingsAssetOps`. Through it a host can create, bind and re-apply the manager's settings without knowing the settings document's type.
+A **manager** is a resource that owns a subsystem's data (a physics world, an audio device) and whose tuning
+lives in the project's settings file rather than in code. It is stored like any other resource. What makes it
+special is a settings surface it declares as data: the values it needs, their defaults and their ranges.
 
-A manager with nothing to configure is an ordinary resource. A settings file in every project would be a file nobody can act on.
+A manager with nothing to configure is an ordinary resource.
 
 ### How is a manager declared?
 
-- The type implements `SettingsAssetManager` (`settings.rs`):
-  - `type Settings`: the standalone asset type that holds its tuning, for example `pill_audio::AudioSettingsAsset`. Its `Document` is what the manager applies, and its `FILE_EXTENSION` names the file (`audio_settings`).
-  - `settings_name()`: the file stem and the name log lines use (`pill_audio`). Letters, digits and `_` only.
-  - `apply_settings(&Document) -> SettingsOutcome`: returns `Applied`, or `Refused` when a value is out of range or cannot change while the subsystem runs. A refusal leaves the manager exactly as it was, and the manager logs its own reason.
-- The value is inserted with `World::insert_settings_asset_manager::<T>()`, or declared without a value with `World::register_settings_asset_manager::<T>()`. The module calls one of them in its `register` function, which runs on **every generation**. That stores `SettingsAssetOps` in the resource's ops table: `settings_name`, `file_extension`, `asset_type_name`, `render_default` (writes a file full of defaults) and `apply_bytes` (reads a file and applies it). These are function pointers into the module's DLL, so every generation has to re-point them, exactly like the drop function, and the re-home does that.
-- A manager that must keep its value across a reload needs a shared name, like every resource. A `TypeId`-based id differs in each generation, so the value would be retired instead of kept.
+Three pieces, each in the module's own crate:
 
-### Where does the settings file live?
+- **The values struct.** `#[derive(PillSettings)]` on a plain struct declares the rows: `#[pill(module = "pill_physics", group = "physics")]` names the entry and the group, and each field carries its default, a description and optionally a range. Every field is a plain scalar, so one row is one value.
+- **The manager.** It implements `ModuleSettings`: `type Values` is the struct above, and `apply_settings(&mut self, values: &Values) -> SettingsOutcome` applies one resolved value. It returns `Applied`, or `Refused` when a value is out of range or cannot change while the subsystem runs. A refusal leaves the manager exactly as it was, and the manager logs its own reason.
+- **The registration.** The module's `register` function calls `register_settings::<T>(engine)`. `register` runs on **every generation**, so each reload points the applier at the newest DLL image instead of a retired one.
 
-At `res/settings/<settings_name>.<extension>` (`settings_asset_path()`), for example `res/settings/pill_audio.audio_settings`. It is an ordinary standalone asset: the file carries its own header, guid and `asset_type`, and the asset store resolves its path, so a shipped build reads it from the asset pack. `World::bind_manager_settings` points a manager at another settings file at runtime and applies it at once. The binding is kept even when that file cannot be applied, so later checks retry the same file.
+The registration stores function pointers into the module's DLL: a function that returns the schema, and one that applies a resolved value to the live manager. They are valid while that image is mapped, exactly like a resource's drop function.
+
+A manager that must keep its value across a reload needs a shared name, like every resource. A `TypeId`-based id differs in each generation, so the value would be retired instead of kept.
+
+### Where do the values live?
+
+Under the module's entry in the project's settings file: `modules.<module>.<group>.<key>`, for example
+`modules.pill_physics.physics.gravity_y`.
+
+The four layers described in [hosting.md](../levels/hosting/hosting.md#configuration) all apply, so a value can
+come from the declared default, `project_settings.yaml`, `project_settings.local.yaml` or a `PILL__…`
+environment variable. Nothing writes a settings file for the project: the file the person edits is the file the
+engine reads.
+
+> **Example:** a project sets `modules.pill_physics.physics.fixed_timestep: 0.02`. The physics manager receives
+> `0.02` after the modules load, and again after every reload of `pill_physics`.
 
 ### How does a manager read its settings?
 
-- **At startup** the development host writes any missing file from `render_default`, then applies each manager's file after the project loads. A shipped build applies the files from its asset pack, and a manager with no file keeps its document's defaults.
-- **When the file is edited**, the asset watcher notices, because the file is an asset. At the frame boundary the edit first goes through the import registry like any asset (step 8), but that only updates the asset store's own copy. The manager is updated in **step 9**, `apply_manager_settings_changes`, which runs when the boundary had any asset change. `World::refresh_manager_settings` goes through every settings manager:
-  1. read the file at the manager's bound path;
-  2. compare a fingerprint of its bytes with the last bytes applied, and stop if they are equal;
-  3. call the manager's `apply_bytes`: parse the header, check that `asset_type` names the manager's own settings type, read the body into the document (no body means the defaults), and call `apply_settings`;
-  4. record the fingerprint after `Applied` or `Refused`, so the same bytes are not applied twice.
-- **After a reload** every manager's file is applied again regardless of the fingerprint, because the reloaded manager is a fresh value.
-- **Outcomes**: `[settings] applied manager settings` when it worked. A refusal, or a document that does not parse, does not fit, or names another type, leaves the manager's values unchanged and logs one `[settings] refused manager settings; ...` line naming the manager, the file and the reason. A file that cannot be parsed is not fingerprinted, so it is tried again at the next boundary that has asset changes.
+- **At startup** a run resolves twice. The first resolution happens before any module loads, so it can only check `host`, `engine` and `editor`; a module declares its settings in its own crate, which is not there yet. The second runs after the project and its extensions load, with every registered schema in hand, and applies each manager's values.
+- **When a settings file changes** the host reads it, resolves again and applies the new values to the managers that are live. A refusal leaves that manager as it was.
+- **When a build option changes**, under `modules.<module>.build`, the host rewrites the module's wrapper crate and reloads the module. A cargo feature is fixed when the DLL is built, so the change cannot apply any other way.
+- **After a module reloads** its `register` runs again and the values are applied to the new manager.
+- **Outcomes**: `[settings] applied a module's declared settings` when it worked. A refusal logs `[settings] refused a module's declared settings; the module keeps the values it has`. A registered surface whose manager is not in the world logs that instead, and a project whose module settings do not resolve keeps every module's current values.
 
-The manager is reached through its resource table, not through the import registry's extension lookup: what connects a file to a manager is the manager's **bound path**.
+The editor's Project Settings tab reads the same resolution, so it can show each value and the layer it came
+from.
 
 | What                                                                                     | Where                                                  |
 | ---------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| `SettingsAssetManager`, `SettingsAssetOps`, `SettingsOutcome`, `apply_settings_bytes_of` | `settings.rs`                                          |
-| `insert_settings_asset_manager`, `register_settings_asset_manager`                       | `world/resources.rs`                                   |
-| Bindings, `bind_manager_settings`, `refresh_manager_settings`, fingerprints              | `manager_settings.rs`                                  |
-| Startup file creation, step 9 and its log lines                                          | `modules/hosting/pill_development_host/src/runtime.rs` |
+| `PillSettings` derive, `ModuleSettings`, `SettingsOutcome`, `register_settings`          | `modules/engine/pill_engine_core/src/settings/project.rs` |
+| The schema, resolution order, sources and diagnostics                                    | `modules/engine/pill_engine_core/src/settings/project.rs` |
+| Reading the project's two files, and applying module settings after load                 | `modules/hosting/pill_development_host/src/project_settings.rs`, `runtime.rs` |
 
 ## Why resources are not just components?
 
@@ -255,6 +272,6 @@ What a separate store actually gives is that resources live **outside the entity
 - **Scenes.** A `.scene` file saves entities and their components, so a singleton entity would end up in every scene, or every save would need a rule to skip it. Resources are never written into a scene; the ones that should be saved opt in through `register_persistable_resource` and its snapshot.
 - **What can be stored.** Component data lives in archetype columns. Rows move when an entity gains or loses a component, and persistable components carry a field layout for scenes, the Inspector and reload migration. A resource is one allocation that only needs `Send + Sync`, so it can hold an open audio stream or a whole rapier world. Those have no field layout and should never appear in the Inspector or a scene.
 - **Module reloads.** Each resource has its own ownership machinery for DLL swaps: a replaceable drop function each generation re-points, a claim count so one module's reload cannot destroy a value another module still uses, shared names so several DLLs reach one value, removal when no module registers it any more, layout fingerprints (`layout_sources`) so a changed struct is rebuilt instead of misread, and the settings surface of a manager.
-- **Access outside ECS systems.** The host, the editor and the C# bridge reach a resource by type or shared name (`get_resource::<AssetManager>()`) without running a query.
+- **Access outside systems.** The host, the editor and the C# bridge reach a resource by type or shared name (`get_resource::<AssetManager>()`) without running a query.
 
 So easy access is the visible effect, and these lifecycle guarantees are why the separate store exists. For plain game data such as a score or a wave counter, a singleton component would work, as long as you accept that scene loads and world clears treat it like any other entity. Resources fit best when the value is a service the engine depends on, or must survive scene changes and module reloads without anyone holding an entity for it.

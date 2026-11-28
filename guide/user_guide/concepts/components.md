@@ -2,7 +2,7 @@
 
 ## Summary
 
-A component is a piece of data attached to an entity, such as its position, its health or the mesh it draws. You declare one with `#[component]`, ECS systems read and change components through queries, and two optional arguments decide whether a component survives changes to its own struct (`persistable`) and whether several modules can share it (`shared`).
+A component is a piece of data attached to an entity, such as its position, its health or the mesh it draws. You declare one with `#[component]`, systems read and change components through queries, and two optional arguments decide whether a component survives changes to its own struct (`persistable`) and whether several modules can share it (`shared`).
 
 ## At a glance
 
@@ -12,12 +12,13 @@ A component is a piece of data attached to an entity, such as its position, its 
 | `#[pill(persistable)]`         | its values are **converted** when you change its fields while the project runs | most components: anything you tune or that matters to keep |
 | `#[pill(shared)]`              | every module that uses the type reaches the **same** component                 | a component more than one module uses                      |
 | `#[pill(shared, persistable)]` | both                                                                           | a shared component whose fields may still change           |
+| `#[pill(former = "old::Name")]`| a scene saved under the old name still loads                                   | the type was renamed or moved between crates               |
 
 ## What is a component?
 
-A component is a plain Rust struct that holds data for one entity. It has no behaviour of its own: ECS systems provide the behaviour by reading and changing components.
+A component is a plain Rust struct that holds data for one entity. It has no behaviour of its own: systems provide the behaviour by reading and changing components.
 
-> **Example:** a `Health { current: f32, max: f32 }` component on an enemy says how hurt it is. A damage ECS system lowers `current`; a different ECS system destroys entities whose `current` reaches zero. The component itself never does anything.
+> **Example:** a `Health { current: f32, max: f32 }` component on an enemy says how hurt it is. A damage system lowers `current`; a different system destroys entities whose `current` reaches zero. The component itself never does anything.
 
 Keep components small and focused. An entity gets its full set of behaviour by combining several components, not from one large component.
 
@@ -52,9 +53,9 @@ let enemy = world
 world.add_component(enemy, Burning { seconds_left: 3.0 })?;
 ```
 
-An entity has at most one component of each type. See [entities.md](entities.md) for creating, changing and destroying entities, including from inside ECS systems.
+An entity has at most one component of each type. See [entities.md](entities.md) for creating, changing and destroying entities, including from inside systems.
 
-## How do ECS systems read and change components?
+## How do systems read and change components?
 
 Through a `Query`, a parameter that visits every entity that has the components you ask for:
 
@@ -78,8 +79,8 @@ You can narrow a query with a second type parameter, a **filter**:
 | ------------ | ---------------------------------------------- |
 | `With<T>`    | have `T`, without reading it                   |
 | `Without<T>` | do not have `T`                                |
-| `Added<T>`   | got `T` since this ECS system last ran         |
-| `Changed<T>` | had `T` written since this ECS system last ran |
+| `Added<T>`   | got `T` since this system last ran         |
+| `Changed<T>` | had `T` written since this system last ran |
 | `Or<(A, B)>` | match either filter                            |
 
 ```rust
@@ -89,7 +90,7 @@ fn ignite(mut query: Query<&mut Health, (With<Enemy>, Without<Burning>)>) { /* .
 
 `Changed<T>` works because writing through `&mut T` marks that entity's component as changed automatically. Reading through `&mut T` without writing does not.
 
-See [systems.md](systems.md) for how ECS systems are registered and scheduled.
+See [systems.md](systems.md) for how systems are registered and scheduled.
 
 ## What happens to my components when the project hot-reloads?
 
@@ -125,7 +126,7 @@ pub struct Spline {
 - `shared` names the type `<crate>::<Type>`. Pin it with `shared = "prefix::Name"` only when the type should be published under another prefix; moving the type to another file keeps the derived name.
 - The name must be unique in the whole process, and must contain `::`.
 - Add `#[repr(C)]`, so every module lays the fields out in the same order.
-- When you change a shared component's fields, every other module that uses it pauses its ECS systems until it is rebuilt, because their code still expects the old fields.
+- When you change a shared component's fields, every other module that uses it pauses its systems until it is rebuilt, because their code still expects the old fields.
 
 ## Are components saved in scenes?
 
@@ -136,6 +137,21 @@ Yes. When a scene is saved, every component declared with `#[component]` is writ
 - a `String`, `Vec` or other container field is **not** written; the save reports it as skipped.
 
 So keep data that must be saved in plain fields: numbers, arrays, nested `#[derive(PillMirror)]` structs, handles and entity references.
+
+## What if I rename a component that scenes already use?
+
+Give it the old stored name with `former`:
+
+```rust
+#[component(shared = "my_extension::Spline", former = "old_crate::Spline", persistable)]
+#[derive(Debug, Clone, Copy, Default)]
+#[repr(C)]
+pub struct Spline {
+    pub segments: u32,
+}
+```
+
+A scene saved under `old_crate::Spline` still loads, because the name looks up this type. The next save writes the current name, so the old one is only needed until every scene has been saved once. `former` can be repeated for several older names. It is not a second identity: nothing registers under it, so two modules still share the type through `shared`, not through `former`.
 
 ## How do I control how a component looks in the editor?
 
@@ -172,9 +188,9 @@ Anything that points into your module's code, because that code is replaced on e
 | What                                                | Where                                                                                                                                                         |
 | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `#[component]` and its arguments                    | `pill_engine_macros`, `lib.rs`                                                                                                                                |
-| `Component`, `shared_name`                          | `pill_engine_core`, `component.rs`                                                                                                                            |
+| `Component`, `shared_name`                          | `pill_engine_core`, `ecs/component.rs`                                                                                                                            |
 | `Query` and its filters                             | `pill_engine_core`, `query/`                                                                                                                                  |
-| Saving components in scenes                         | `pill_engine_core`, `scene.rs`                                                                                                                                |
+| Saving components in scenes                         | `pill_engine_core`, `scene/scene.rs`                                                                                                                                |
 | Registering every declared component at module load | `pill_engine`, `component_registry.rs`                                                                                                                        |
-| Real components                                     | `pill_master_renderer/modules/runtime/data/src/components/`, `pill_physics/modules/runtime/src/components.rs`, `pill_spline/modules/runtime/src/component.rs` |
+| Real components                                     | `rendering/pill_rendering_core/modules/runtime/data/src/components/`, `pill_physics/modules/runtime/src/components.rs`, `pill_spline/modules/runtime/src/component.rs` |
 | Shared, persistable components in a real project    | `examples/pills/pills_rust/src/game.rs`                                                                                                                       |

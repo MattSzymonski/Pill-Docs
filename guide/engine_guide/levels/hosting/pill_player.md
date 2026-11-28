@@ -38,7 +38,7 @@ Both modes run the project through the player. Development reaches it through th
 
 The reverse direction matters too. Everything a shipped project does not need stays out of this crate: there is no loader, no file watcher, no build runner, no .NET hosting and no window library in it. A shipping build never compiles the host, so none of that can appear in a shipped executable.
 
-> **Example:** you run the same project in development and then in a shipping build. Both call the same `Runtime::run_frame_with`, so the ECS systems run in the same order, the same failures are reported the same way, and the same `N FPS | M entities` line is logged.
+> **Example:** you run the same project in development and then in a shipping build. Both call the same `Runtime::run_frame_with`, so the systems run in the same order, the same failures are reported the same way, and the same `N FPS | M entities` line is logged.
 
 ## What does the player own?
 
@@ -51,7 +51,7 @@ The player owns exactly what a project needs at runtime, and nothing that helps 
 Around those two types, the crate holds:
 
 - **The static-link contract** - how a linked project describes itself, without the player ever naming the project crate.
-- **Owner attribution** - which subject each module's ECS systems belong to, so development and shipping attribute them identically.
+- **Owner attribution** - which subject each module's systems belong to, so development and shipping attribute them identically.
 - **Window attachment** - a renderer is attached through the window's raw handles as data, so no window library enters the player or the renderer.
 - **Telemetry** - the one logging stack, the project's `logging:` settings, and the one failure report.
 - **A start-up machine report** - the hardware the project is about to run on, logged once when the player is created.
@@ -60,15 +60,15 @@ Around those two types, the crate holds:
 
 `Runtime::run_frame_with` runs one scheduler pass, reports what failed, and accounts for the time.
 
-1. The engine runs every ECS system, then the deferred commands they queued.
-2. Failures are reported: deferred command failures as one batch, and each ECS system failure with the name of the ECS system that raised it.
+1. The engine runs every system, then the deferred commands they queued.
+2. Failures are reported: deferred command failures as one batch, and each system failure with the name of the system that raised it.
 3. The caller's `after_systems` hook runs, then the frame statistics are updated.
 
-Identical failures are collapsed: one line, then at most one line per second carrying `suppressed=N`, so a broken ECS system cannot flood the console at update rate.
+Identical failures are collapsed: one line, then at most one line per second carrying `suppressed=N`, so a broken system cannot flood the console at update rate.
 
 The frame statistics are logged here, not by a frontend, roughly every three seconds as `N FPS | M entities`. Every frontend relies on that one line; `frames_per_second()` exposes the same rate for a user interface that displays one.
 
-> **Example:** an ECS system panics every update. The first line names the ECS system and its cause. For the next second the repeats are counted silently, then one line reports how many were suppressed. The project keeps running and drawing.
+> **Example:** a system panics every update. The first line names the system and its cause. For the next second the repeats are counted silently, then one line reports how many were suppressed. The project keeps running and drawing.
 
 ## What can a frontend rely on?
 
@@ -112,11 +112,11 @@ The first failure ends setup. There is no previous generation to fall back to on
 
 ## How are modules and the project attributed to owners?
 
-Every ECS system carries the owner of the subject that registered it, and the player computes that owner with the same functions the development host uses.
+Every system carries the owner of the subject that registered it, and the player computes that owner with the same functions the development host uses.
 
 An owner is a plain `u64` wrapper in the engine: the project is `0`, the engine itself is `u64::MAX`, and extension `i` is `i + 1`. Registration marks the current owner with `begin_module_registration` and resets it to the project owner with `end_module_registration`; the project therefore registers unscoped, and everything it registers is attributed to the project.
 
-The owner decides what a reload clears, which ECS systems a pause suspends, and how the editor's system list labels each one. Shipping never reloads anything, but the other two still apply, and a shipped project must attribute its ECS systems exactly as the development run did.
+The owner decides what a reload clears, which systems a pause suspends, and how the editor's system list labels each one. Shipping never reloads anything, but the other two still apply, and a shipped project must attribute its systems exactly as the development run did.
 
 The renderer is attributed as if it were one more extension, after the last module. That single rule is what lets "reload only the renderer" mean the same thing whether the renderer was linked into the binary or loaded as a module.
 
@@ -130,12 +130,12 @@ Any type that hands out `raw-window-handle` 0.6 window and display handles satis
 
 `attach_renderer` does two things a windowed run depends on:
 
-1. It registers the linked renderer's `rendering` ECS system under the renderer owner, exactly as its module entry point would.
+1. It registers the linked renderer's `rendering` system under the renderer owner, exactly as its module entry point would.
 2. It builds the backend on the window and wraps both into a `RenderingRuntime`.
 
 The attach is asynchronous because building a backend is: a native frontend blocks on it once, a browser frontend awaits it.
 
-Each update of a windowed player then runs the engine, draws what the `rendering` ECS system left in the frame, and hands back the pick and preview results the GPU finished since the last update. A world without those resources drops the results rather than growing them.
+Each update of a windowed player then runs the engine, draws what the `rendering` system left in the frame, and hands back the pick and preview results the GPU finished since the last update. A world without those resources drops the results rather than growing them.
 
 A build that links no renderer still compiles the windowed path; attaching reports it by name and points at the `rendering` feature.
 
@@ -174,7 +174,7 @@ The bundle's `logging:` settings travel as text (`StaticLogging`) and are read i
 | names a renderer crate            | the renderer arrives as two function pointers in `StaticRenderer`    |
 | reads a component registry        | each module's registries live in the `pill_engine` copy it links     |
 
-The renderer entry is worth a second look. The player registers the renderer's ECS system and calls its attach function, but it does not depend on the renderer: `StaticRenderer` holds a registration function and an attach function, which the shipping bundle - the one crate that depends on the renderer - fills in.
+The renderer entry is worth a second look. The player registers the renderer's system and calls its attach function, but it does not depend on the renderer: `StaticRenderer` holds a registration function and an attach function, which the shipping bundle - the one crate that depends on the renderer - fills in.
 
 The registry entry is the same idea. Component registries are collected per module image by `inventory`, so they live in the `pill_engine` copy linked into each module, not in the player.
 
@@ -182,10 +182,10 @@ The registry entry is the same idea. Component registries are collected per modu
 
 - A headless update cannot fail, so a headless loop has no way to end on its own; it runs until the process is stopped.
 - Setup is all-or-nothing: any module or project initialization failure ends the run, because there is no previous generation to roll back to.
-- The renderer is registered when a window attaches, not during setup. A headless run never creates the `rendering` ECS system, even in a build that links a renderer.
+- The renderer is registered when a window attaches, not during setup. A headless run never creates the `rendering` system, even in a build that links a renderer.
 - Applying the bundle's logging settings can fail only on a hand-edited bundle, and a failure warns rather than stops the project.
 - Errors are rate-limited by signature: a repeated failure is counted, not printed every update.
-- `after_systems` is a seam, not a feature: no current caller puts work there, because a project and its extensions run entirely through their registered ECS systems.
+- `after_systems` is a seam, not a feature: no current caller puts work there, because a project and its extensions run entirely through their registered systems.
 
 ## Where is it configured?
 

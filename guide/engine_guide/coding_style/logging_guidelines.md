@@ -208,13 +208,15 @@ The target is a label that says which part of the engine wrote the line, for
 example `engine::rendering` for the renderer.
 
 People can use these labels to choose what they see. In `project_settings.yaml`
-they can show more or fewer lines for each label:
+they can show more or fewer lines for each label, under the host's `logging`
+settings:
 
 ```yaml
-logging:
-  targets:
-    engine::rendering: debug   # show every renderer line, details too
-    engine::hot_reload: warn   # show only reload problems
+host:
+  logging:
+    targets:
+      engine::rendering: debug   # show every renderer line, details too
+      engine::hot_reload: warn   # show only reload problems
 ```
 
 This only works if each line has the right label. If renderer code logs under

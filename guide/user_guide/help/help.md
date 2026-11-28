@@ -15,7 +15,7 @@ The first build compiles the whole engine, so it takes several minutes. After th
 ## Why does nothing appear in the window?
 
 - **The host has no renderer.** A window and the renderer are the `rendering` feature of the host, so a run without `--features rendering` is headless and draws nothing. [Build configurations](../advanced/build_configurations.md) explains the window axis.
-- **The project turns rendering off.** A project that sets `renderer: "none"` in `project_settings.yaml` loads no GPU module, so it draws nothing even in a windowed host. The `headless` example does exactly that.
+- **The project turns rendering off.** A project that sets `host.renderer: none` in `project_settings.yaml`, or leaves both renderer modules off, draws nothing even in a windowed host. The `headless` example does exactly that.
 - **The shader compiler is missing.** The renderer does not build without the Slang shader compiler (`slangc`), which [Setup](../introduction/setup.md) installs.
 
 ## Why does the editor not start?
@@ -30,16 +30,17 @@ Smart App Control can block Windows from loading the DLLs that Pill builds while
 
 - Hot reload watches each module's source folder and ignores files in `target/`, `bin/` and `obj/`, so a change there does nothing.
 - One save can produce several file events, so the watcher waits 60 milliseconds before it acts. If your editor writes a file in steps, raise `PILL_WATCH_DEBOUNCE_MS`.
-- The switches can turn parts of it off. `PILL_HOT_RELOADING` stops the source watcher, `PILL_ASSETS_HOT_RELOADING` stops the asset and shader watchers, and `PILL_FUNCTION_HOT_PATCHING` makes an edit to a function body rebuild its module instead of patching the function. [Environment variables](../../engine_guide/other/environment_variables.md) lists every switch and its default.
+- The switches can turn parts of it off. `PILL__HOST__HOT_RELOADING` stops the source watcher, `PILL__HOST__ASSETS_HOT_RELOADING` stops the asset and shader watchers, and `PILL__HOST__FUNCTION_HOT_PATCHING` makes an edit to a function body rebuild its module instead of patching the function. [Environment variables](../../engine_guide/other/environment_variables.md) lists every switch and its default.
 
 ## How do I see more of the log?
 
-A project decides what it prints in `project_settings.yaml` under `logging:`. Raise `level` to print everything, or name one target:
+A project decides what it prints in `project_settings.yaml`, under the host's `logging` settings. Raise `level` to print everything, or name one target:
 
 ```yaml
-logging:
-  targets:
-    project: debug
+host:
+  logging:
+    targets:
+      project: debug
 ```
 
 The [logging guidelines](../../engine_guide/coding_style/logging_guidelines.md) describe the levels and targets.

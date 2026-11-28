@@ -4,7 +4,7 @@
 
 A script component is an ordinary component plus one entry in the world's script table. `#[script]` reads the `impl ScriptComponent` block at compile time and turns it into a declaration: which lifecycle methods exist, each one's order, and the edit-mode flag. The module's entry point registers every declared script on every load. Registration builds one plain function pointer per implemented lifecycle method, compiled into the declaring module, and stores them under the type's name.
 
-Every update, after the project's ECS systems, the engine runs three passes over the scripts: `on_create` and `on_start` for the components that started existing since the last update, then `on_update` for every script. `on_stop` and `on_destroy` run inside the command flush, just before a queued removal moves the row. A play session adds its own passes at Play and at Stop.
+Every update, after the project's systems, the engine runs three passes over the scripts: `on_create` and `on_start` for the components that started existing since the last update, then `on_update` for every script. `on_stop` and `on_destroy` run inside the command flush, just before a queued removal moves the row. A play session adds its own passes at Play and at Stop.
 
 This is the implementation counterpart of [script_components.md](../../user_guide/concepts/script_components.md). Read that first for how to write a script.
 
@@ -14,7 +14,7 @@ This is the implementation counterpart of [script_components.md](../../user_guid
 | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
 | `ScriptComponent`                                    | the trait with the five lifecycle methods, each with a no-op default; requires `Component + ScriptDeclaration`      | `systems/scripting.rs`            |
 | `ScriptDeclaration`, `ScriptDeclarationData`         | the compile-time declaration: which lifecycle methods a block defines, their orders, `run_in_edit_mode`             | `systems/scripting.rs`            |
-| `ScriptContext`                                      | the view of the world a lifecycle method receives: reads, a mutable component borrow, queued structural changes     | `systems/scripting.rs`            |
+| `ScriptContext`                                      | the view of the world a lifecycle method receives: reads (including the first entity that carries a type), a mutable component borrow, queued structural changes     | `systems/scripting.rs`            |
 | `CreateInfo`, `StartInfo`, `StopInfo`, `DestroyInfo` | why a lifecycle method ran: a cause enum each, plus `mode` and `duplicated_from` for create                         | `systems/scripting.rs`            |
 | `#[script]`                                          | reads the block, strips `#[order(n)]`, emits the declaration and an `inventory` descriptor                          | `pill_engine_macros/src/lib.rs`   |
 | `PillScriptDescriptor`, `register_all_scripts`       | the per-module collection and the walk the entry point runs                                                         | `pill_engine/src/declarations.rs` |
@@ -32,15 +32,15 @@ Paths are in `modules/engine/pill_engine_core/src/` unless they name another cra
 
 ```
  Engine::process_frame  (one update)
- ├─ 1  pre_project ECS systems
+ ├─ 1  pre_project systems
  ├─ 2  flush ──► queued remove / destroy ─► run_script_removal_passes ─► on_stop (session only), on_destroy
  │               queued create / add ─────► record_script_attachment ─► PendingScriptEvent
- ├─ 3  project ECS systems
+ ├─ 3  project systems
  ├─ 4  scripts  (playing and not paused, a single step, or editing)
  │      ├─ run_script_lifecycle_passes ─► on_create pass, then on_start pass (Playing only)
  │      └─ update_scripts ──────────────► on_update, by (order, type name)
  ├─ 5  flush (as in 2)
- └─ 6  post_project ECS systems
+ └─ 6  post_project systems
 ```
 
 ## Why is the declaration a compile-time attribute?
@@ -74,7 +74,7 @@ The macro recognises the trait by the last segment of its path, so `impl pill_en
 
 Through the module's entry point, on every load. The entry point runs the declarations in a fixed order: components, then `#[system]`s, then scripts (`register_all_scripts`), then resources and asset types, then the module's own `register`. On the first load only, `init` follows.
 
-`register_all_scripts` walks the `PillScriptDescriptor` collection and calls each descriptor's `register` function. The collection lives in the engine core and is shared by every module image in the process, including retired generations that are still loaded. So, as for ECS systems, the walk keeps only the descriptors added after the `DeclarationBaseline` the host counted just before loading this image. The walk's own order does not matter, because every pass sorts by the orders stored in the registration.
+`register_all_scripts` walks the `PillScriptDescriptor` collection and calls each descriptor's `register` function. The collection lives in the engine core and is shared by every module image in the process, including retired generations that are still loaded. So, as for systems, the walk keeps only the descriptors added after the `DeclarationBaseline` the host counted just before loading this image. The walk's own order does not matter, because every pass sorts by the orders stored in the registration.
 
 `World::register_script_component::<T>()` then does three things:
 
@@ -236,7 +236,7 @@ The build script names a trait method through the trait's path, from the crate r
 
 ## Exceptions and limitations
 
-- **A panicking lifecycle method is not caught.** An ECS system in a development build runs through a hot slot that catches panics; the script passes have no such wrapper. A panic in a lifecycle method unwinds out of `process_frame`, in every build.
+- **A panicking lifecycle method is not caught.** A system in a development build runs through a hot slot that catches panics; the script passes have no such wrapper. A panic in a lifecycle method unwinds out of `process_frame`, in every build.
 - **A registration is never removed.** Registering a type name again replaces its entry, but nothing deletes one. A type the arriving image no longer declares keeps its old entry, whose adapters point into the image that registered it.
 - **Recording an attachment searches the table.** `record_script_attachment` scans every registration for a matching component id, once per component on each insert and once per add, whenever at least one script type is registered. The cost grows with the number of script types, not the number of scripts.
 - **No lifecycle method runs at shutdown.** The engine has no exit pass, so scripts alive when the program exits get neither `on_stop` nor `on_destroy`.

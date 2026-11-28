@@ -37,7 +37,7 @@ The engine is split so that hot reload can replace a module's code while the eng
 Two things pull in opposite directions:
 
 - **Engine state must exist once.** There must be one world, one asset store, one logger and one thread pool, no matter how many modules are loaded. If every module had its own copy, a reloaded module would start talking to a fresh, empty engine. So that code lives in DLLs that the host loads once and keeps for the whole run.
-- **Each module's declarations must stay separate.** The engine needs to know which components, ECS systems and hot-patchable functions *this* module declared, so a reload can tell what the new version added or dropped. So the lists holding them are compiled into each module separately.
+- **Each module's declarations must stay separate.** The engine needs to know which components, systems and hot-patchable functions *this* module declared, so a reload can tell what the new version added or dropped. So the lists holding them are compiled into each module separately.
 
 The crates follow that line: `pill_core` and `pill_engine_core` are the shared, one-per-process part. `pill_engine` is the per-module part. The macro crates are separate only because Rust requires procedural macros to live in their own crates.
 
@@ -53,7 +53,7 @@ How these DLLs are linked in development and shipping mode is in [modules_linkin
 - **Logging** (`telemetry`): the log targets (`telemetry_target::ECS` and the others), the log line formatter, the subscriber setup and metrics.
 - **Profiling** (`profiling.rs`): the Tracy `profile_scope!` macros. They compile to nothing when profiling is off.
 - **The platform layer** (`platform/`): the clock, log output and futures. This is the only code that differs between native builds and the web, which is why time is measured with `pill_core::platform::Instant` and never `std::time::Instant`.
-- **State with one copy per process:** the Rayon thread pool, the native buffer allocator and the change ticks that record when each ECS system last ran.
+- **State with one copy per process:** the Rayon thread pool, the native buffer allocator and the change ticks that record when each system last ran.
 - **Small shared types:** `FixedString`, `DynamicBuffer`, `SlotMap`, colors and math aliases.
 
 ### Why is `pill_core` separate from the engine?
@@ -74,15 +74,17 @@ If each module had its own copy, each module would start its own Rayon thread po
 
 | Area                         | Files                                                                                                                    |
 | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| ECS storage                  | `entity.rs`, `component.rs`, `archetype.rs`, `resource.rs`, `commands.rs`                                               |
-| Queries                      | `query/`: filters, iteration, change detection, `Res` and `ResMut`                                                       |
-| Running ECS systems          | `system.rs`, `scheduler.rs`, `engine.rs` (the `Engine` type and its update)                                              |
-| Field layouts                | `component_field/`: the description of each component's fields that the Inspector, scenes and C# read                  |
-| Assets                       | `asset_store.rs`, `asset_database.rs`, `asset_import_registry.rs`, `asset_metadata.rs`, `asset_standalone.rs`, `asset_loading.rs`, `saved_references.rs` |
-| Saving, scenes and migration | `persistence/`, `scene.rs`, `startup_scene.rs`                                                                           |
-| Settings                     | `settings.rs`, `manager_settings.rs` (settings assets for managers)                                                      |
-| The module contract          | `module_abi.rs`, `api.rs`, `hot_patch.rs`                                                                                |
-| Other                        | `input.rs`, `debug_draw.rs`, `mirror.rs` (the C# mirror), `scripting.rs`, `diagnostics.rs`                              |
+| ECS storage                  | `ecs/entity.rs`, `ecs/component.rs`, `ecs/archetype.rs`, `ecs/resource.rs`, `ecs/commands.rs`                            |
+| Queries                      | `ecs/query/`: filters, iteration, change detection, `Res` and `ResMut`                                                   |
+| Running systems          | `systems/system.rs`, `systems/scheduler.rs`, `engine.rs` (the `Engine` type and its update)                              |
+| Field layouts                | `reflection/component_field/`: the description of each component's fields that the Inspector, scenes and C# read         |
+| Assets                       | `assets/`: the store, the on-disk database, the import registry, metadata, standalone documents and loading             |
+| Saving, scenes and migration | `hot_reload/persistence/`, `scene/scene.rs`, `scene/startup_scene.rs`                                                    |
+| Settings                     | `settings/project.rs` (the declared rows, the resolution and `register_settings`)                                        |
+| The module contract          | `abi/module_abi.rs`, `abi/api.rs`, `hot_reload/hot_patch.rs`                                                             |
+| Other                        | `services/input.rs`, `abi/mirror.rs` (the C# mirror), `systems/scripting.rs`, `services/diagnostics.rs`                   |
+
+Debug drawing and the component gizmos are not here: they are drawing, so they live in the renderer contract (`pill_renderer_api`'s `debug_draw.rs` and `gizmos.rs`).
 
 The concept pages explain the main parts: [components.md](../concepts/components.md), [resources.md](../concepts/resources.md), [systems.md](../concepts/systems.md), [entities.md](../concepts/entities.md) and [assets.md](../concepts/assets.md).
 
@@ -94,7 +96,7 @@ When the host loads a module, it calls the module's `pill_module_init` and passe
 
 Both sides of this contract are Rust. A language-neutral contract would need a table with one function pointer per engine operation. Much of the engine's API is generic (`get_resource::<T>`, `Query<&mut T>`), and a table of plain function pointers cannot express generic functions without a second implementation of the whole API.
 
-A module does not register its components, ECS systems or resource types by calling the engine. It declares them where they are defined, and its entry point registers them from the module's registries. `World::register_component::<T>()` is still public, but only tests and hosts that own their own types call it.
+A module does not register its components, systems or resource types by calling the engine. It declares them where they are defined, and its entry point registers them from the module's registries. `World::register_component::<T>()` is still public, but only tests and hosts that own their own types call it.
 
 The cost is that every module must be compiled against the same engine source and the same features. Development mode does this anyway, because the host builds every module from source at start-up. `EngineApi` is a struct rather than a bare pointer so a field can be added without changing every entry point's signature. Adding a field still means rebuilding every module.
 
@@ -112,13 +114,13 @@ The cost is that every module must be compiled against the same engine source an
 `pill_engine` is the crate every project and extension uses to reach the engine. It does two jobs:
 
 1. **It re-exports `pill_engine_core` under the same paths.** `use pill_engine::*` gives a module the whole engine. The macros can always write `::pill_engine::...` in the code they generate, whichever crate they run in.
-2. **It holds the module's registries.** A registry is a list of what one module declared. `pill_engine` holds them in `component_registry.rs`, `declarations.rs` and `hot_patch.rs`. They are built with the `inventory` crate: `#[component]`, `#[system]`, `#[resource]`, `#[asset]` and `#[pill_hot]` each add an entry at compile time.
+2. **It holds the module's registries.** A registry is a list of what one module declared. `pill_engine` holds them in `component_registry.rs`, `declarations.rs` and `hot_reload/hot_patch.rs`. They are built with the `inventory` crate: `#[component]`, `#[system]`, `#[resource]`, `#[asset]` and `#[pill_hot]` each add an entry at compile time.
 
 ### Why is `pill_engine` compiled into every module?
 
 `pill_engine` is an `rlib`, so every module DLL gets its own copy, and with it its own registries.
 
-The registries answer questions about one module: which components this DLL declares, which ECS systems, and where a hot-patchable function lives in this DLL. If they lived in one shared DLL, every module's declarations would land in the same lists. A reloaded physics DLL could then not tell its new declarations from the project's, or from its own previous version's.
+The registries answer questions about one module: which components this DLL declares, which systems, and where a hot-patchable function lives in this DLL. If they lived in one shared DLL, every module's declarations would land in the same lists. A reloaded physics DLL could then not tell its new declarations from the project's, or from its own previous version's.
 
 The rule that follows: anything collected with `inventory` belongs in `pill_engine`. Everything else belongs in the engine core.
 
@@ -169,8 +171,8 @@ Development mode has one strict requirement. The names of the functions the two 
 | Logging targets and the formatter                 | `pill_core/src/telemetry.rs`                                                |
 | The platform layer                                | `pill_core/src/platform/`                                                   |
 | The `Engine` type and its update                  | `pill_engine_core/src/engine.rs`                                            |
-| What a module receives at its entry point         | `pill_engine_core/src/api.rs` (`EngineApi`), `module_abi.rs`                |
-| The per-module registries                         | `pill_engine/src/component_registry.rs`, `declarations.rs`, `hot_patch.rs`  |
+| What a module receives at its entry point         | `pill_engine_core/src/abi/api.rs` (`EngineApi`), `module_abi.rs`                |
+| The per-module registries                         | `pill_engine/src/component_registry.rs`, `declarations.rs`, `hot_reload/hot_patch.rs`  |
 | The component, module and mirror macros           | `pill_engine_macros/src/lib.rs`, `mirror.rs`                                |
 | The error macro                                   | `pill_core_macros/src/lib.rs`                                               |
 | The check that the core stays free of the registries | `devops/tests/test_engine_layout.py`                                     |

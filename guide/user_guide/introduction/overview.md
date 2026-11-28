@@ -4,7 +4,7 @@
 
 This page is a small knowledge pill (🙃) - a minimal explanation of how Pill works, using the cube example from the [Quick start](quick_start.md): a camera looking at a spinning cube.
 
-The cube project is tiny, but it already uses every basic idea in Pill: a **project**, **assets**, **entities** made of **components**, a **resource**, and an **ECS system** that runs every update. Once you understand it, you understand how every Pill project is put together.
+The cube project is tiny, but it already uses every basic idea in Pill: a **project**, **assets**, **entities** made of **components**, a **resource**, and a **system** that runs every update. Once you understand it, you understand how every Pill project is put together.
 
 ## What is in the cube project?
 
@@ -15,7 +15,7 @@ examples/cube/cube_rust/
 ├── project_settings.yaml        the project's name and the extensions it uses
 ├── Cargo.toml                   a normal Rust crate that depends on Pill
 ├── src/
-│   └── lib.rs                   the code: setup + one ECS system
+│   └── lib.rs                   the code: setup + one system
 └── res/                         the assets
     ├── models/cube.obj          the cube's shape
     ├── models/cube.obj.meta     the model's identity and import settings
@@ -33,9 +33,9 @@ Pill is built on an **ECS** (entity component system): a way of organizing a pro
 | **entity**     | one object in the world - just an id, with no data of its own | the camera, the cube                    |
 | **component**  | a piece of data attached to an entity                         | `TransformComponent`, `CameraComponent` |
 | **resource**   | one value shared by the whole world, not by one entity        | `Time`                                  |
-| **ECS system** | a function that runs every update over the data it asks for   | `spin_cube_system`                      |
+| **system** | a function that runs every update over the data it asks for   | `spin_cube_system`                      |
 
-All of it lives in one **world**. Your code never owns objects with fields and methods; it puts data into the world as components, and ECS systems change that data every update. Because each ECS system says exactly which data it uses, Pill can run the ones that don't touch the same data at the same time, on all your CPU cores.
+All of it lives in one **world**. Your code never owns objects with fields and methods; it puts data into the world as components, and systems change that data every update. Because each system says exactly which data it uses, Pill can run the ones that don't touch the same data at the same time, on all your CPU cores.
 
 The next three sections show each piece in the cube's real code.
 
@@ -86,10 +86,9 @@ See [Entities](../concepts/entities.md) and [Components](../concepts/components.
 
 ## What makes the cube spin?
 
-An **ECS system**: a plain function that Pill runs every update. This one is the only logic the cube example runs:
+A **system**: a plain function that Pill runs every update. This one is the only logic the cube example runs:
 
 ```rust
-#[pill_hot]
 #[system(name = "spin_cube")]
 fn spin_cube_system(
     time_resource: Res<Time>,
@@ -121,21 +120,21 @@ The parameters say what data the system needs, and Pill hands it exactly that:
 - **`#[system(name = "spin_cube")]`** registers the function. You never call it yourself.
 - **`Res<Time>`** asks for the `Time` resource, which says how long the last update took. Multiplying the spin by `delta_seconds` keeps the speed the same at 30 or 300 updates per second.
 - **`Query<(&mut TransformComponent, &MeshRendererComponent)>`** asks for every entity that has *both* components. `&mut` means the system changes the transform; `&` means it only reads the mesh renderer.
-- **`#[pill_hot]`** lets Pill swap in a new version of this function while the project runs (see below).
+- **`#[pill_hot]`** would let Pill name this function's code for a patch; it is optional on a system. Pill can swap in a new version of the body while the project runs either way (see below).
 
 > **Example:** the query visits the cube, because it has a `TransformComponent` and a `MeshRendererComponent`. It skips the camera, which has no `MeshRendererComponent`. That is how the cube spins and the camera stays still, without any `if` in the code.
 
-See [ECS systems](../concepts/systems.md) and [Resources](../concepts/resources.md).
+See [Systems](../concepts/systems.md) and [Resources](../concepts/resources.md).
 
 ## What happens every update?
 
 About 60 times a second (more, if your screen refreshes faster), Pill runs one **update**:
 
 1. **The clock advances.** The `Time` resource now holds how long the last update took.
-2. **The ECS systems run.** `spin_cube` turns the cube a little.
+2. **The systems run.** `spin_cube` turns the cube a little.
 3. **The renderer draws.** It finds the camera through its `CameraComponent` and draws every entity with a `MeshRendererComponent` from the camera's point of view.
 
-That is the whole loop, seen from your project: your ECS systems change the data in the world, and the renderer shows the result.
+That is the whole loop, seen from your project: your systems change the data in the world, and the renderer shows the result.
 
 ## What happens when the project starts?
 
@@ -145,7 +144,7 @@ Pill calls your project's **init** function once, when the project first loads. 
 #[pill_project]
 pub fn init(engine: &mut Engine) -> u32 {
     // Step 1: Register the renderer's data and point the asset store at `res`.
-    pill_master_renderer_data::register(engine);
+    pill_rendering::register(engine);
     AssetLoader::set_root(res_directory());
 
     // Step 2: Load the mesh and the material.
@@ -167,18 +166,42 @@ Returning `0` means "ready", and `1` means setup failed. The example's real `ini
 
 ## What does `project_settings.yaml` say?
 
-It names the project and lists the extensions it needs:
+It names the project and turns on the modules it needs:
 
 ```yaml
 name: "Cube"
 build_binary_name: "CubeRust"
 version: "0.1.0"
-modules: []
+
+modules:
+  pill_rendering:
+    enabled: true
+  pill_renderer:
+    enabled: true
 ```
 
-**Extensions** are optional features: physics, audio, splines and so on. Each one is a module you add by name under `modules:`. The cube needs none of them, so the list is empty. A project that wanted physics would write `modules: [pill_physics]`.
+**Extensions** are optional features: physics, audio, splines and so on. Each one is an entry under `modules:`,
+and the entry is off unless it says `enabled: true`. A project that wants physics adds:
 
-The renderer is an extension too, but Pill loads it for every project by default, so you never list it.
+```yaml
+modules:
+  pill_physics:
+    enabled: true
+```
+
+The renderer follows the same rule. It ships as two modules - `pill_rendering`, which holds the components a
+scene names, and `pill_renderer`, which draws them - and the cube enables both. A project that draws nothing
+leaves them off and runs headless.
+
+**Which value wins when several places set one?** Each setting starts from the value its module declared. The
+project file `project_settings.yaml` overrides it, the local file `project_settings.local.yaml` beside it
+overrides that, and a `PILL__<ENTRY>__<GROUP>__<KEY>` environment variable overrides both. The local file is
+for your own machine and is not committed. A key that nothing declares is reported with a suggestion for the
+key you probably meant, so a typo is easy to spot.
+
+> **Example:** you want to try different physics gravity without touching the committed file. Add
+> `modules: { pill_physics: { physics: { gravity_y: -4.0 } } }` to `project_settings.local.yaml`, or set
+> `PILL__PILL_PHYSICS__PHYSICS__GRAVITY_Y=-4.0` for one run.
 
 ## How is the code connected to Pill?
 
@@ -190,11 +213,11 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 pill_engine = { path = "../../../modules/engine/pill_engine" }
-pill_master_renderer_data = { path = "../../../modules/extensions/pill_master_renderer/modules/runtime/data", default-features = false }
+pill_rendering = { path = "../../../modules/extensions/rendering/pill_rendering_core/modules/runtime/data", default-features = false }
 ```
 
 - **`pill_engine`** is everything your code uses to talk to the engine: `#[system]`, `Query`, `Res`, `Engine`, `World`.
-- **`pill_master_renderer_data`** gives you the renderer's components and asset types, such as `TransformComponent`, `CameraComponent`, `Mesh` and `Material`.
+- **`pill_rendering`** gives you the renderer's components and asset types - `CameraComponent`, `MeshRendererComponent`, `Mesh` and `Material` - and re-exports `TransformComponent`, which the engine itself defines and every entity that has a place uses.
 - **`cdylib`** lets Pill build your project as a separate DLL while you work, which is what makes hot reload possible.
 
 ## What are assets?
@@ -220,7 +243,7 @@ Pill's own asset files are plain JSON, so you can read and edit them by hand. He
 
 ```json
 {
-  "asset_type": "pill_master_renderer::Material",
+  "asset_type": "pill_rendering::Material",
   "guid": "0000000000000000000000000000c002",
   "asset": {
     "parameters": {
@@ -243,7 +266,7 @@ Pill picks the change up while the cube keeps spinning. What it does depends on 
 
 | You change…                                                          | Pill…                                                       | Takes               |
 | -------------------------------------------------------------------- | ----------------------------------------------------------- | ------------------- |
-| the body of `spin_cube_system`, for example `delta_seconds * 3.0`    | **hot patches** just that function, thanks to `#[pill_hot]` | under a second      |
+| the body of `spin_cube_system`, for example `delta_seconds * 3.0`    | **hot patches** just that function                          | under a second      |
 | `SPIN_RATES_RADIANS_PER_SECOND`, or anything outside a function body | **hot reloads** the whole project DLL                       | a couple of seconds |
 | `cube.material` or another asset                                     | **reimports** the asset                                     | almost instantly    |
 
@@ -253,14 +276,14 @@ In every case the world survives: the cube keeps its current rotation and carrie
 
 The cube example keeps things minimal. Real projects soon need a few more pieces:
 
-- **Commands** create and destroy entities from inside an ECS system, for example to spawn a bullet. See [Commands](../concepts/commands.md).
+- **Commands** create and destroy entities from inside a system, for example to spawn a bullet. See [Commands](../concepts/commands.md).
 - **Extensions** add features such as physics or audio through `modules:` in `project_settings.yaml`.
 - **Your own components and resources**, declared with `#[component]` and `#[resource]`.
 - **C#.** `examples/cube/cube_csharp` draws the same scene from the same files, written in C#.
 
 ## Where do I go next?
 
-- The building blocks in depth: [Entities](../concepts/entities.md), [Components](../concepts/components.md), [ECS systems](../concepts/systems.md), [Resources](../concepts/resources.md), [Assets](../concepts/assets.md), [Commands](../concepts/commands.md).
+- The building blocks in depth: [Entities](../concepts/entities.md), [Components](../concepts/components.md), [Systems](../concepts/systems.md), [Resources](../concepts/resources.md), [Assets](../concepts/assets.md), [Commands](../concepts/commands.md).
 - Running, building and shipping: [Build configurations](../advanced/build_configurations.md).
 - Seeing your world while it runs: [Editor](../editor/editor.md).
 - How Pill works inside: the engine's [Architecture](../../engine_guide/levels/architecture.md).

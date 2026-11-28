@@ -2,7 +2,7 @@
 
 ## Summary
 
-The editor is **your project, running live, with tools around it**. It starts the same development host `pill_standalone` uses, so your project's ECS systems keep running in the editor's window, hot reload works as usual, and every edit you make lands in the running world.
+The editor is **your project, running live, with tools around it**. It starts the same development host `pill_standalone` uses, so your project's systems keep running in the editor's window, hot reload works as usual, and every edit you make lands in the running world.
 
 The editor itself is three pieces: an **executable** that owns the windows, the GPU device and the frame loop and never reloads; a **shell module** that draws the whole UI and hot reloads like any extension; and a **shared library** between them that holds the data both sides read and write. The editor never edits the world from the UI directly. The UI reads a **snapshot** of the world and queues **commands**, and the executable applies them between updates, which is what gives every edit an undo step.
 
@@ -30,9 +30,17 @@ To build and run the editor, see [Editor inside the engine](editor.md). This pag
 
 The editor opens one window with a menu bar and docked tabs: **Entities**, **Inspector**, **Assets**, **Systems**, **Preferences**, and three viewports in the middle, **Scene**, **Scene 2** and **Game**.
 
-What is less obvious: **there is no separate "edit mode" and "play mode"**. The editor loads your project through the development host, and your ECS systems run every update, exactly as in `pill_standalone`. The Systems tab can **pause** the ECS systems and **step** one update at a time, but the world you see and edit is always the live one.
+The **Inspector** tab leads with its subject: a duotone circle icon and the selected entity's name, drawn in the theme's heading style, with the Add Component `+` button on the right of the same row. The entity's name is its handle - an entity has no name of its own - and a project's `.theme` decides how large the heading is; the circle is drawn at that same size, so the two stay in proportion.
 
-> **Example:** your project has an ECS system that spins a cube. You open the editor, and the cube spins in both the `Scene` and `Game` views. You select it and type `2` into its Transform's scale. The cube is now twice as big and still spinning: the edit went into the running world. You press `Ctrl+Z`, and it shrinks back. You save your project's source code, the project hot reloads, and the cube keeps its position, its scale and the editor's selection.
+The window has **no system title bar**. The menu bar takes that place: the pill mark, the six menus and the play controls sit where the icon and the title used to be, and the strip's right end carries the **project's name** and then the three window buttons, **minimize**, **maximize or restore** and **close**, drawn in the theme's own colours. A name too long for the space before the buttons is cut with an ellipsis, and dragging it moves the window like the rest of the strip. Dragging an empty part of the strip moves the window, double-clicking it maximizes or restores, and dragging the strip of points just inside the window's edge resizes from that edge or corner. The editor draws all of it because a reloadable module cannot own a window: each press becomes one `WindowControl` request, and the executable starts the platform's own move, resize or maximize loop.
+
+The window's **corners are rounded and its edge carries a one-pixel border**, both drawn by the desktop compositor in the theme's line colour, so the frame follows a theme change with every other edge. The corner radius is the compositor's: Windows 11 offers only its own small and normal radii, not a number of the editor's choosing.
+
+The strip is plain chrome — the panel's own colour — with **no accent while you are editing**. While a session **plays, the caption shows the theme's `caption_accent` (blue by default) in two places: a five-point line along the strip's bottom edge, and the block of the strip the play controls sit in** — rounded on its top corners like the controls themselves, square where it meets the line — so Stop/Pause/Step stand on a lit part of the bar. Those two marks are the only thing in the chrome that changes colour; the buttons keep their own fills and the play controls already read Play or Stop. A theme file sets the colour like any other role: `palette: { caption_accent: "#33d17a" }`.
+
+What is less obvious: **there is no separate "edit mode" and "play mode"**. The editor loads your project through the development host, and your systems run every update, exactly as in `pill_standalone`. The Systems tab can **pause** the systems and **step** one update at a time, but the world you see and edit is always the live one.
+
+> **Example:** your project has a system that spins a cube. You open the editor, and the cube spins in both the `Scene` and `Game` views. You select it and type `2` into its Transform's scale. The cube is now twice as big and still spinning: the edit went into the running world. You press `Ctrl+Z`, and it shrinks back. You save your project's source code, the project hot reloads, and the cube keeps its position, its scale and the editor's selection.
 
 | View      | Draws through                                  | Shows the editor's tools?  |
 | --------- | ---------------------------------------------- | -------------------------- |
@@ -60,7 +68,7 @@ The editor is split so that **the part you change most, the UI, can hot reload, 
  │   │                                                                      │   │
  │   │   ┌───────────────────────────────────────┐                          │   │
  │   │   │ pill_editor_shell                     │  a module: hot reloads   │   │
- │   │   │   the `egui_shell` ECS system: menus, │                          │   │
+ │   │   │   the `egui_shell` system: menus,     │                          │   │
  │   │   │   dock, every tab                     │                          │   │
  │   │   └───────────────────────────────────────┘                          │   │
  │   └──────────────────────────────────────────────────────────────────────┘   │
@@ -76,7 +84,7 @@ The editor is split so that **the part you change most, the UI, can hot reload, 
 | ------------------------------- | ------------------ | ------------------------------------------------------------------------------------------ | ----------------- |
 | `pill_editor`                   | Executable         | The windows, the editor's GPU device, input, the frame loop, applying commands, picking, the gizmo drag, state files | No: restart  |
 | `pill_development_host`         | Library            | The engine, the project, the extensions, the renderer module, hot reload and patching     | Its modules do    |
-| `pill_editor_shell`             | Editor module      | The `egui_shell` post-update ECS system: menu bar, dock, all tabs, context menus           | Yes, and patches  |
+| `pill_editor_shell`             | Editor module      | The `egui_shell` post-update system: menu bar, dock, all tabs, context menus           | Yes, and patches  |
 | `pill_editor_core`              | Shared DLL         | egui, the boundary types, snapshot, commands, history, selection, gizmo math, layout, theme | No: restart       |
 
 ### Why three parts and not one?
@@ -105,7 +113,7 @@ Every editor frame runs ten phases, in this order. The order is the contract: **
                         theme and keybinding files; recovery; panels; clipboard
   4. publish resources  EditorSnapshot; selection outlines; gizmo handles
   ───────────────────────────────────────────────────────────────────────────────
-  5. run the world      the host's update: your ECS systems, then post-update ECS
+  5. run the world      the host's update: your systems, then post-update
                         systems: `rendering` fills RenderFrame, `egui_shell` runs
                         the UI and leaves EguiShellFrame; the renderer draws the views
   ───────────────────────────────────────────────────────────────────────────────
@@ -125,6 +133,16 @@ Every editor frame runs ten phases, in this order. The order is the contract: **
 >
 > The edit becomes visible one frame after you made it, and it always lands **between** two updates, never in the middle of one.
 
+### What draws while the editor starts and quits?
+
+Before the first editor frame there is a long wait: the host builds the modules that are out of date, then loads them and the project. The window is already up and dark for that whole time, so the editor draws a splash into it.
+
+The splash is `pill_editor_core::splash`: a spinner, one bar section per module, and a line naming the module being worked on (`building pill_renderer module`, then `loading …`). The section count is the plan the host publishes before it starts, so the bar is right from the first frame, and each section fills as its module lands.
+
+The frame that draws it comes from **inside** the wait, not from the frame loop: `pill_development_host::setup_rendering_with_tick` installs a tick the host calls from its build poll loop and after each module load, and the editor's tick runs one splash pass through the same overlay and egui renderer its own UI uses afterwards. Nothing of the loop runs there - the splash paints its own plain data and nothing else.
+
+On quit the same splash comes back in its closing posture: one section per module, filled as each one is released, with `unloading <module> module` under the bar. Releasing the modules is what dropping the host does, so the editor drops the window inside the tick and keeps the window handle alive past it. A release quicker than 60 ms draws nothing: a splash that flashes is worse than a plain quit.
+
 ### Does the editor draw every frame?
 
 No. It draws **only when something asks for it**: input, a changed snapshot, a resize, a running animation, egui asking to repaint, or the project moving something. An idle editor sleeps until the next periodic poll, so it does not keep a CPU core busy. The log says `[editor] frame idle` when it starts sleeping.
@@ -143,7 +161,7 @@ The UI never reads the world directly. Every frame, the executable builds an **`
 | `detail`            | Every component and field of the selected entity (Inspector) |
 | `selected_details`  | The same, for each entity of a multi-selection (up to 64)  |
 | `components`        | Every registered component type (the Add Component menu)   |
-| `systems`, `paused` | Every registered ECS system with its owner, and the pause state (Systems tab) |
+| `systems`, `paused` | Every registered system with its owner, and the pause state (Systems tab) |
 | `assets`, `asset_detail` | The asset listing, and the selected asset's import settings (Assets tab, Inspector) |
 | `preferences`, `theme` | The preference rows, and the merged editor theme        |
 | `undo_depth`, `redo_depth` | Whether Edit > Undo and Redo are available           |
@@ -151,7 +169,7 @@ The UI never reads the world directly. Every frame, the executable builds an **`
 ### Why a copy instead of reading the world?
 
 1. **A copy cannot go stale after a reload.** The snapshot is built again from the live engine every frame, and components are looked up again **by name** each time. When a project reload adds a field to a component, the next snapshot shows it. Nothing in the UI keeps a reference into a component table that a reload could replace.
-2. **The UI runs inside the update.** The shell's pass is an ECS system. Reading other entities' components from inside it would race with the other ECS systems running in parallel. The snapshot was taken before the update started, so the shell only reads its own resource.
+2. **The UI runs inside the update.** The shell's pass is a system. Reading other entities' components from inside it would race with the other systems running in parallel. The snapshot was taken before the update started, so the shell only reads its own resource.
 3. **It keeps the cost visible.** The snapshot is built in tiers: the entity rows grow with the world, the selected entity's detail is one entity's worth, and the asset listing touches the filesystem, so it refreshes only on a slow schedule or right after a file command.
 
 ### How does the editor read a component it has never heard of?
@@ -178,9 +196,10 @@ Every change the UI makes is an **`EditorCommand`** queued into the `PendingEdit
 
 ### Why queue commands instead of changing the world at once?
 
-- **The update is never interrupted.** A command is applied between two updates, so no ECS system sees a half-applied edit, and the UI pass never needs write access to other components while ECS systems run in parallel.
+- **The update is never interrupted.** A command is applied between two updates, so no system sees a half-applied edit, and the UI pass never needs write access to other components while systems run in parallel.
 - **One path for every source.** The tabs, the menus, the keyboard shortcuts, the module panels and the scripted test channel all queue the same commands. A suite that types `edit set ...` exercises exactly the code a click does.
 - **Undo comes for free.** Applying a command returns its **inverse**: the command that undoes it.
+- **The selection follows the files.** A file command moves the shared selection with what it did to the disk, and that move is *not* a recorded step, so an undo never replays a selection change. A move carries the selection to the new path, a delete clears it, and a create puts the new file in the selection whether or not anything was selected before - so the tile you just created is the one the Inspector already shows, and undoing the create leaves nothing selected.
 
 ### How do undo and redo work?
 
@@ -195,7 +214,7 @@ Applying a command reads the old value first, writes the new one, and returns th
 
 ### What does pause actually pause?
 
-`SetPaused` calls `engine.set_systems_paused`, which skips the regular ECS systems of each update: your gameplay stops. The rest of the update keeps running: input is read, scripts update, queued commands are applied, and the **post-update** ECS systems still run. The `rendering` and `egui_shell` ECS systems are post-update ones, so the views keep drawing and the UI stays responsive while the project is paused. `StepOnce` runs exactly one update's ECS systems while paused. `SetSystemEnabled` switches one ECS system off, which is what the Systems tab's `on`/`off` buttons do.
+`SetPaused` calls `engine.set_systems_paused`, which skips the regular systems of each update: your gameplay stops. The rest of the update keeps running: input is read, scripts update, queued commands are applied, and the **post-update** systems still run. The `rendering` and `egui_shell` systems are post-update ones, so the views keep drawing and the UI stays responsive while the project is paused. `StepOnce` runs exactly one update's systems while paused. `SetSystemEnabled` switches one system off, which is what the Systems tab's `on`/`off` buttons do.
 
 ### What is the scene document?
 
@@ -205,7 +224,7 @@ The world the editor shows can be saved as a `.scene` file. The `SceneSession` r
 
 ## Stage 6: How does the editor use the renderer?
 
-The editor does not have a renderer of its own for the scene. It uses **the project's renderer** (`pill_master_renderer`, loaded by the development host) and drives it through the contract in `pill_renderer_api`. Everything the editor adds to a view, it adds by writing **world resources** that the renderer already reads.
+The editor does not have a renderer of its own for the scene. It uses **the project's renderer** (`pill_renderer`, loaded by the development host) and drives it through the contract in `pill_renderer_api`. Everything the editor adds to a view, it adds by writing **world resources** that the renderer already reads.
 
 ```text
  editor executable writes ──►  world resource            ──► renderer draws
@@ -262,11 +281,11 @@ The write-back in step 4 matters: a recorded command takes its inverse from the 
 
 Three rules decide where input goes. Each one exists so that the project and the editor never act on the same input by accident.
 
-**Rule 1: the focus rule.** An event from **the Game view's window** goes to the engine's `Input`, so your ECS systems see it. An event from **any other editor window** goes only to the shell's egui pass. The deciding fact is which window the event came through, not what kind of event it is.
+**Rule 1: the focus rule.** An event from **the Game view's window** goes to the engine's `Input`, so your systems see it. An event from **any other editor window** goes only to the shell's egui pass. For keys, the deciding fact is which window the event came through, not what kind of event it is. The one exception is the pointer: while it rests on something the shell itself drew - a dialog, an open menu, the floating toolbox - that pointer event belongs to the UI whichever window reported it, because the UI is painted over those windows and would otherwise be visible but unreachable.
 
 > **Example:** your project moves a character with `W`. With the Game view focused, `W` walks the character. With the Inspector focused, `W` types into a text field, or switches the gizmo to Translate, and the character stands still.
 
-**Rule 2: overlay regions win over the scene.** The shell reports every rectangle where it drew something over a viewport: open menus, the floating toolbox, context menus. A click inside one of those `overlay_regions` belongs to the UI and never becomes a pick.
+**Rule 2: overlay regions win over the scene.** The shell reports every rectangle where it drew something over a viewport: open menus, the floating toolbox, context menus, the create and rename dialogs. A click inside one of those `overlay_regions` belongs to the UI: it never becomes a pick, and over the Game view's window it never reaches the project either.
 
 **Rule 3: one active viewport, one gesture at a time.** A press inside a viewport makes it the **active** one; the wheel and the navigation chords move only that view's camera. Navigation and gizmo drags exclude each other, so an orbit never moves an entity. Which chords navigate comes from the `keymap` preference: Blender and Godot orbit on the middle button, Unity and Unreal on the Alt chords.
 
@@ -277,7 +296,7 @@ Three rules decide where input goes. Each one exists so that the project and the
 [User interface, Stage 8](../levels/user_interface.md#stage-8-how-is-the-editors-ui-different) explains this in full. In short:
 
 1. The executable writes **`EguiShellInput`**: the window size, the scale factor, the events the focus rule routed to the shell, the cursor, pasted text.
-2. The shell's **`egui_shell`** post-update ECS system runs one egui pass: the menu bar, the dock and every tab. It reads `EditorSnapshot`, writes `EditorSelection` and queues commands.
+2. The shell's **`egui_shell`** post-update system runs one egui pass: the menu bar, the dock and every tab. It reads `EditorSnapshot`, writes `EditorSelection` and queues commands.
 3. It leaves **`EguiShellFrame`**: egui's triangles and texture changes, the viewport rectangles (`scene_rects`, `game_rect`), the `overlay_regions`, the cursor, and the requests it raised (undo, a tab to focus, quit).
 4. The executable places each viewport's child window at its rectangle and paints the UI with `egui-wgpu`, on **its own GPU device**, into a transparent **overlay** above the child windows. The viewport tabs leave their bodies empty, so the scene shows through.
 
@@ -347,7 +366,7 @@ Through the **scripted channel**. With `PILL_EDITOR_TEST_COMMANDS=<file>`, the e
 
 | What                                                        | Where                                                                          |
 | ----------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| The executable's start-up and windows                       | `modules/editor/pill_editor/src/runner/editor_window.rs`, `windows.rs`         |
+| The executable's start-up and windows                       | `modules/editor/pill_editor/src/runner/editor_window.rs`, `windows.rs`, `window_frame.rs` |
 | The frame's ten phases                                      | `modules/editor/pill_editor/src/runner/frame.rs`                               |
 | Snapshot publishing, picks, panels, input routing          | `modules/editor/pill_editor/src/runner/mod.rs`                                 |
 | The gizmo drag                                              | `modules/editor/pill_editor/src/runner/transform_gizmo.rs`                     |
@@ -361,7 +380,8 @@ Through the **scripted channel**. With `PILL_EDITOR_TEST_COMMANDS=<file>`, the e
 | The scene document                                          | `modules/editor/pill_editor_core/src/scene_workflow.rs`                        |
 | Layout, recovery                                            | `modules/editor/pill_editor_core/src/layout/`                                  |
 | The shell module and its tabs                               | `modules/editor/pill_editor_shell/src/shell/`                                  |
-| The component field layer                                   | `modules/engine/pill_engine_core/src/world/reflection.rs`                      |
+| The title strip's window buttons, drag zones and resize bands | `modules/editor/pill_editor_shell/src/shell/caption.rs`                       |
+| The component field layer                                   | `modules/engine/pill_engine_core/src/ecs/world/reflection.rs`                      |
 
 ## Which log lines show what the editor did?
 
@@ -370,6 +390,9 @@ The editor logs under `engine::editor`.
 | Log line                                    | Means                                                                       |
 | ------------------------------------------- | --------------------------------------------------------------------------- |
 | `[editor] game surface attached`            | The renderer is attached to the Game view's window                          |
+| `[editor] window control`                   | A title-strip button asked for minimize, maximize or close                  |
+| `[editor] splash shown | posture=…`         | The start-up or closing splash drew its first frame; `modules=` is the bar's section count |
+| `[editor] splash hidden`                    | The wait it covered is over                                                 |
 | `[editor] selection changed`                | A click, a pick or a command moved the selection                            |
 | `engine commands applied`                   | A batch of queued commands was applied at the frame boundary                |
 | `command failed`                            | One command in a batch failed; the rest still ran                           |

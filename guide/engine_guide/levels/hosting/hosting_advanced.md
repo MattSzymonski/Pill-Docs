@@ -60,7 +60,7 @@ Through function pointers. In development mode the host loads a DLL and calls a 
 
 The signature is the same one the module ABI uses: `fn(&mut Engine) -> u32`, where `0` means success and anything else is a status the caller reports.
 
-> **Example:** in a development run the host loads `pill_master_renderer_data.dll/.so` and calls its generated `pill_module_init` export. In a shipping run that same function arrives as `StaticModule { init: pill_master_renderer_data::register }`, called directly.
+> **Example:** in a development run the host loads `pill_rendering.dll/.so` and calls its generated `pill_module_init` export. In a shipping run that same function arrives as `StaticModule { init: pill_rendering::register }`, called directly.
 
 ## What happens when a linked entry point runs?
 
@@ -80,10 +80,10 @@ Skipping step 2 is the classic mistake: the code compiles, and the first access 
 
 Step 4 is wrapped by `register_module`, which sets the **owner** around it:
 
-- an extension runs with `extension_owner(index)`, so every ECS system it registers is tagged with that extension;
+- an extension runs with `extension_owner(index)`, so every system it registers is tagged with that extension;
 - the project runs with `PROJECT_SCOPE`, which is `None` - no owner is set, and its systems carry the project owner.
 
-The owner is what a pause suspends and what the editor's system list labels a row with, so a shipped project attributes its ECS systems exactly as the development run did.
+The owner is what a pause suspends and what the editor's system list labels a row with, so a shipped project attributes its systems exactly as the development run did.
 
 ## Why do extensions run before the project?
 
@@ -118,7 +118,7 @@ A function pointer needs no trait, no allocation and no lifetime of its own, so 
 
 It is a value whose contents nobody reads, kept only so that its **drop** happens at the right moment.
 
-`ProjectBackend::start` returns `Result<Box<dyn Any>, HostError>`. For the C# bridge that boxed value is the started .NET runtime. Dropping it unloads the assembly whose ECS systems the engine is still holding, so it has to be destroyed after the engine, never before.
+`ProjectBackend::start` returns `Result<Box<dyn Any>, HostError>`. For the C# bridge that boxed value is the started .NET runtime. Dropping it unloads the assembly whose systems the engine is still holding, so it has to be destroyed after the engine, never before.
 
 That is why the player keeps it beside the engine:
 
@@ -193,7 +193,7 @@ Read line by line, this is a loop over a to-do list:
 
 1. **`exposed_component_names`** starts empty. It is a shopping list that will collect the names of the component types the extensions add.
 2. **The loop** takes the extensions in the order the bundle listed them, so the renderer's data crate is first.
-3. **`system_owner`** is the tag this extension's ECS systems will carry. It comes from the index, which is why the order matters.
+3. **`system_owner`** is the tag this extension's systems will carry. It comes from the index, which is why the order matters.
 4. **`registration_sequence`** is a bookmark in the world's log of registered component types, taken *before* the extension runs.
 5. **`run_linked_entry_point`** runs the extension's entry point. The `?` is the important part: a non-zero status stops the whole boot here, and the error it returns names the extension that failed.
 6. **`registered_component_names_since`** asks the world "what component types appeared since the bookmark?" Those names belong to this extension, and they are appended to the shopping list.

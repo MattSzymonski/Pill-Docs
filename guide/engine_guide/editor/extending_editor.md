@@ -18,7 +18,7 @@ This page explains how that works: discovery, build and load order, failure hand
 | Example                   | `pill_spline_editor`                                             | none in the repository today                                | `pill_editor_shell`, the egui shell                                  | `editor_api_editor` (a test project)                              |
 | Loaded when               | its folder has a loaded runtime crate                            | always, in every editor session                             | always, in every editor session of its frontend                      | the project has the folder                                        |
 | Wrapper crate             | `extensions/<folder>/generated/host_module_<crate>`              | the same                                                    | `editor/generated/host_module_<crate>`                               | `projects_generated/host_module_<package>_editor`                 |
-| Owner of its ECS systems  | `extension_owner(index)`                                         | `extension_owner(index)`                                    | `extension_owner(index)`                                             | `SystemOwner::PROJECT_EDITOR`                                     |
+| Owner of its systems  | `extension_owner(index)`                                         | `extension_owner(index)`                                    | `extension_owner(index)`                                             | `SystemOwner::PROJECT_EDITOR`                                     |
 | Loads after               | every runtime crate                                              | every runtime crate and every folder editor crate           | every extension crate, editor crates included                       | the project                                                       |
 | Reloads when              | its sources change, or a runtime crate in its folder reloads     | its sources change                                          | its sources change                                                   | its sources change, or the project reloads                       |
 | Hot patching              | yes, with the `pill_hot_scan` function inventory                 | yes                                                         | yes                                                                  | no: every edit is a reload                                        |
@@ -30,7 +30,7 @@ Load order in an editor host:
   one cargo batch builds every module below, the project editor crate included
   ─────────────────────────────────────────────────────────────────────────────
   extensions list
-    1. <renderer>_data                       (always first)
+    1. the selected renderer's data crate    (always first, from its `renderer_data` tag)
     2. the project's `modules:` entries      (runtime crates)
     3. editor crates of those folders        (folder order, the renderer's folder included)
     4. editor-only folders' crates           (name order)
@@ -109,7 +109,7 @@ Loading then follows the list in [At a glance](#at-a-glance):
 
 ### Why does the project editor crate have its own owner?
 
-Every ECS system is registered under an owner (`SystemOwner`), and a reload clears the ECS systems of the owner that reloads. If the project editor crate shared `SystemOwner::PROJECT`, a reload of either would clear the other's systems. Taking the next extension index would collide with a module that the editor's safe mode is waiting to retry. So the value is reserved, like the renderer's, and the loader logs its `kind` as `project editor` instead of `extension`.
+Every system is registered under an owner (`SystemOwner`), and a reload clears the systems of the owner that reloads. If the project editor crate shared `SystemOwner::PROJECT`, a reload of either would clear the other's systems. Taking the next extension index would collide with a module that the editor's safe mode is waiting to retry. So the value is reserved, like the renderer's, and the loader logs its `kind` as `project editor` instead of `extension`.
 
 ## What happens when a first load fails?
 
@@ -297,9 +297,9 @@ registered it.
 
 The `ToolRegistry` has no liveness marker. A registered tool is a `RegisteredTool` record of owned strings and plain function pointers (`ToolElementHooks`), and `register_plugin` replaces the record with the same name. A tool extension's record is replaced the same way by `register_extension`.
 
-This is safe for every tool the new generation registers again: its `register` runs inside the reload and replaces the record before the old image can be unloaded. The reload graveyard (`GraveyardPolicy::Bounded`) keeps up to `MAX_GRAVEYARD_GENERATIONS` (two) retired images mapped, and unloads older ones.
+This is safe for every tool the new generation registers again: its `register` runs inside the reload and replaces the record before the old image is retired. The reload graveyard keeps every retired image mapped for the life of the process, so nothing the old record points at is ever unmapped.
 
-The registry has no removal call, so a tool that a new generation **stops** registering keeps its old record, and that record's hooks point into the retired image. Once the graveyard unloads that image, calling the hooks would run unmapped code. Rename or remove a tool together with an editor restart.
+The registry has no removal call, so a tool that a new generation **stops** registering keeps its old record, and that record's hooks point into the retired image. That image stays mapped, so the call still runs: a tool an extension no longer registers keeps appearing in the editor until you restart it.
 
 ## How do editor callbacks run?
 
@@ -330,7 +330,7 @@ So a project editor crate reaches the project's own components through the name-
 An editor module is a full module, so its entry point registers whatever its image declares: components, `#[system]`s, resources and asset types.
 
 - **Components** declared in an editor crate exist only in the editor, which makes them a place for editor-side data a game never needs. A scene saved with such a component still loads in a build without the editor: the loader counts it in `SceneLoad::unknown_components` and loads the rest of the entity.
-- **ECS systems** run under the module's own owner, like any module's, and only while the module is loaded. An editor ECS system that must run while editing declares `run_in_edit_mode = true`.
+- **Systems** run under the module's own owner, like any module's, and only while the module is loaded. An editor system that must run while editing declares `run_in_edit_mode = true`.
 
 ## Exceptions and limitations
 

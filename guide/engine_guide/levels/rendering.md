@@ -2,7 +2,7 @@
 
 ## Summary
 
-Rendering in Pill happens in two steps every update. First, an ECS system called `rendering` reads the world and writes down **what** to draw: every visible mesh, the camera, and the list of passes to run. Then the frontend hands that list to the **renderer**, which turns it into GPU work and shows the result in the window.
+Rendering in Pill happens in two steps every update. First, a system called `rendering` reads the world and writes down **what** to draw: every visible mesh, the camera, and the list of passes to run. Then the frontend hands that list to the **renderer**, which turns it into GPU work and shows the result in the window.
 
 The list in the middle is plain data. Because of that, the GPU code can live in its own module, be swapped for a stub when there is no window, and be hot reloaded while the project keeps running.
 
@@ -12,7 +12,7 @@ This page explains rendering in stages. Each stage builds on the one before it, 
 | ----- | ------------------------------------------------------- | ------------------------------------------------------------------- |
 | 1     | What do I need to put something on screen?              | the three components and the one asset pair that make a cube appear |
 | 2     | What happens every update?                              | the two halves of rendering and the frame that connects them        |
-| 3     | Why is the renderer split into three crates?            | the contract, the data crate and the GPU module, and who links what |
+| 3     | Why is the renderer split into several crates?          | the contract, the data, the shared logic and the two renderers, and who links what |
 | 4     | How does the renderer turn a frame into pixels?         | asset sync, the draw queue, batching, recording and presenting      |
 | 5     | What decides how the picture looks?                     | pipelines, passes, offscreen targets and the default PBR chain      |
 | 6     | How do materials and shaders reach the GPU?             | shader slots, bind groups, parameter packing and shader cooking     |
@@ -27,7 +27,7 @@ The page closes with [where everything lives](#where-does-each-part-live) and [w
 
 You need **a camera** and **at least one entity with a mesh renderer**. Both also need a position. Nothing else is required: Pill installs a default lit pipeline on its own.
 
-Three components do the work. They come from the renderer's data crate, `pill_master_renderer_data`:
+Three components do the work. They come from the renderer's data crate, `pill_rendering`:
 
 | Component               | What it says                                    | Example                                  |
 | ----------------------- | ----------------------------------------------- | ---------------------------------------- |
@@ -63,7 +63,7 @@ A **mesh** is the shape (vertices and triangles). A **material** says how the sh
 >     .build()?;
 > ```
 >
-> An ECS system that changes the cube's `TransformComponent` moves the cube on screen in the same update. No ECS system ever calls the renderer.
+> A system that changes the cube's `TransformComponent` moves the cube on screen in the same update. No system ever calls the renderer.
 
 The project never draws anything itself. It only describes the scene with components, and the renderer reads that description.
 
@@ -76,9 +76,9 @@ Every update splits rendering into two halves: **collecting** what to draw, and 
 ```text
  one update
  ─────────────────────────────────────────────────────────────────────────────
-  input → your ECS systems → commands → post-update ECS systems → draw
+  input → your systems → commands → post-update systems → draw
                                               │                      │
-                                  the `rendering` ECS system         │
+                                  the `rendering` system             │
                                   reads the world and fills          │
                                   the RenderFrame resource ──────────┘
                                                               the frontend calls
@@ -86,7 +86,7 @@ Every update splits rendering into two halves: **collecting** what to draw, and 
                                                               and the picture appears
 ```
 
-**Half 1: the `rendering` ECS system collects.** It runs as a *post-update* ECS system, after all your ECS systems and their commands. So it always sees the final positions of this update. It fills one world resource, `RenderFrame`.
+**Half 1: the `rendering` system collects.** It runs as a *post-update* system, after all your systems and their commands. So it always sees the final positions of this update. It fills one world resource, `RenderFrame`.
 
 **Half 2: the renderer draws.** After the update, the frontend takes the `RenderFrame` and the asset store out of the world and calls the renderer's `render` method once. The renderer draws every window and presents the picture.
 
@@ -104,9 +104,9 @@ The renderer calls the picture it draws for one update a **frame**, and `RenderF
 | `pick_requests`, `preview_requests` | Questions the editor asked the GPU (Stage 8)           |
 | `ui`              | The project's own UI, as draw lists                                     |
 
-> **Example:** a world with one camera and 1,000 cubes produces a frame with 1,000 `instances`, one entry in `surface_views` (the main window), and the pass list of the default pipeline. Next update, the cubes have moved, so the `rendering` ECS system clears `instances` and fills it again with the new transforms.
+> **Example:** a world with one camera and 1,000 cubes produces a frame with 1,000 `instances`, one entry in `surface_views` (the main window), and the pass list of the default pipeline. Next update, the cubes have moved, so the `rendering` system clears `instances` and fills it again with the new transforms.
 
-### How does the `rendering` ECS system choose the camera?
+### How does the `rendering` system choose the camera?
 
 The main window draws through **the enabled camera with the highest `priority`**. When two cameras have the same priority, the one with the lower entity id wins, so the choice does not flicker from one update to the next. A camera with `enabled: false` is never chosen.
 
@@ -118,38 +118,45 @@ An entity whose mesh or material handle no longer points at a loaded asset is **
 
 ---
 
-## Stage 3: Why is the renderer split into three crates?
+## Stage 3: Why is the renderer split into several crates?
 
-The renderer is split so that **only one crate links the GPU library**. Everything else talks to the renderer through plain data. That one decision makes headless builds, hot reload and the browser build possible.
+The renderer is split so that **only a renderer links a graphics stack**. Everything else talks to the renderer
+through plain data. That one decision makes headless builds, hot reload and the browser build possible.
 
 ```text
-                 pill_renderer_api                 the contract: RenderFrame, the
-                 (plain data, no GPU)              PillRenderer trait, cameras, surfaces
-                    ▲           ▲
-                    │           │
-   pill_master_renderer_data    │                  the data: components, assets,
-   (plain data, no GPU)         │                  pipelines, shader sources
-                    ▲           │
-                    │           │
-              pill_master_renderer                 the GPU module: wgpu, the frame
-              (links wgpu)                         system, drawing, overlay, UI painter
+                    pill_renderer_api                  the contract: RenderFrame, the
+                    (plain data, no GPU)               PillRenderer trait, cameras, surfaces
+
+        pill_rendering       pill_rendering_core
+        the data: components,     the logic every renderer shares: building a
+        assets, the pipeline      frame, camera maths, draw order, picking.
+        a game selects            Links no graphics stack, registers nothing.
+
+        pill_renderer                          pill_embedded_renderer
+        the GPU module: wgpu, the frame        the processor renderer: rasterizes the
+        system, drawing, the UI painter        same frame into an RGB565 panel
+        (links wgpu)                           (no graphics stack at all)
 ```
 
-| Crate                          | Holds                                                                  | Links wgpu? | Loaded when                      |
-| ------------------------------ | ---------------------------------------------------------------------- | ----------- | -------------------------------- |
-| `pill_renderer_api`            | The contract: `RenderFrame`, the `PillRenderer` trait, `CameraComponent`, surfaces, picking | No          | Always; the host links it        |
-| `pill_master_renderer_data`    | `MeshRendererComponent`, the six asset types, the default pipelines and their shader sources | No          | Always, as the first extension, headless too |
-| `pill_master_renderer`         | The `rendering` ECS system and everything that talks to the GPU       | **Yes**     | Only in a windowed build         |
-| `pill_ui_frame`                | Plain UI draw lists the renderer paints over the frame                | No          | Always                           |
+| Crate                       | Holds                                                                  | Links a graphics stack? | Loaded when                      |
+| --------------------------- | ---------------------------------------------------------------------- | ----------------------- | -------------------------------- |
+| `pill_renderer_api`         | The contract: `RenderFrame`, the `PillRenderer` trait, `CameraComponent`, surfaces, picking | No | Always; the host links it        |
+| `pill_rendering`            | `MeshRendererComponent`, the six asset types, the material vocabulary, `RenderingManager` | No | Every run, as the first extension, headless too |
+| `pill_rendering_core`       | Frame building, camera and projection maths, the draw-order key, material slots, picking, the debug font | No | Linked into whichever renderer runs |
+| `pill_renderer`             | The `rendering` system, its pipelines, its shaders, and everything that talks to the GPU | **wgpu** | Only in a windowed build |
+| `pill_embedded_renderer`    | The `rendering` system and a CPU rasterizer that fills a panel framebuffer | No | When a run selects it as its renderer |
+| `pill_ui_frame`             | Plain UI draw lists the renderer paints over the frame                | No | Always                           |
 
-### Why is the master renderer two crates instead of one?
+### Why are the data and the GPU code separate crates?
 
-Because its two halves are **needed in different places** and **change at different speeds**.
+Because the two halves are **needed in different places** and **change at different speeds**.
 
 - The **data** is the renderer's vocabulary: `MeshRendererComponent`, `Material`, `Mesh`, `RenderPass`, `RenderingManager`. Your project writes it, the world stores it, scene files save it, and the editor shows it. It is needed in **every** run, and it rarely changes.
 - The **GPU code** is how that vocabulary becomes pixels. It is needed **only when there is a window**, it is the part you edit most while working on the renderer, and the world stores none of it.
 
 Put both in one crate, and every place that needs the vocabulary would also get wgpu, and every edit to the drawing code would reload the vocabulary too. The five reasons below are the concrete consequences.
+
+The **shared logic** crate is the third piece, and it exists for a different reason: two renderers draw the same frame. `pill_renderer` and `pill_embedded_renderer` both link `pill_rendering_core`, so building a frame, projecting it, sorting the draws and picking an entity all happen in one place, and only the drawing differs.
 
 #### 1. Your project depends on the data, never on the GPU code
 
@@ -158,12 +165,12 @@ Your project's code names renderer types: it builds a `MeshRendererComponent`, c
 > **Example:** `examples/local/cube/Cargo.toml` depends on the data crate only:
 >
 > ```toml
-> # The master renderer's data only - components, assets, pipelines. The GPU
-> # renderer is the host's (or the web build's).
-> pill_master_renderer_data = { path = "...", default-features = false }
+> # The renderer's data only - components, assets, the pipeline a game selects.
+> # The GPU renderer is the host's (or the web build's).
+> pill_rendering = { path = "...", default-features = false }
 > ```
 >
-> The project never names `pill_master_renderer`. The host loads the GPU module, so the project stays small and builds fast.
+> The project never names `pill_renderer`. The host loads the GPU module, so the project stays small and builds fast.
 
 #### 2. A headless run needs the data but cannot use a GPU
 
@@ -179,52 +186,53 @@ When a module registers a component or asset type, the engine keeps pointers int
 
 The GPU module is the part you edit most often, so it **registers no types at all**. All of them belong to the data crate. Reloading the GPU module then touches no component and no asset table: the host swaps the renderer, and the world is not involved.
 
-> **Example:** you change how the mesh drawer batches draws in `pill_master_renderer`. The host rebuilds only the GPU module, detaches the old renderer, attaches the new one and logs `renderer reattached to the window`. The 10,000 `MeshRendererComponent`s in the world are not touched, migrated or checked.
+> **Example:** you change how the mesh drawer batches draws in `pill_renderer`. The host rebuilds only the GPU module, detaches the old renderer, attaches the new one and logs `renderer reattached to the window`. The 10,000 `MeshRendererComponent`s in the world are not touched, migrated or checked.
 >
-> Now you add a field to `MeshRendererComponent` in `pill_master_renderer_data`. That is a real data change: the host reloads the data crate, migrates every stored `MeshRendererComponent` to the new layout, and then rebuilds the GPU module against the new data, all in the same frame boundary.
+> Now you add a field to `MeshRendererComponent` in `pill_rendering`. That is a real data change: the host reloads the data crate, migrates every stored `MeshRendererComponent` to the new layout, and then rebuilds the GPU module against the new data, all in the same frame boundary.
 
 #### 4. The editor and C# need the data, not the GPU code
 
 The editor's Inspector shows a `MeshRendererComponent`'s fields, and its asset pickers know that a material's `shader` field takes a `Shader` (the data crate declares that in its `register`). C# projects reach the same components and the `RenderingManager` through a generated mirror, which lives in the data crate's `managed/` folder. None of this draws anything, so none of it should depend on wgpu.
 
-#### 5. The default content ships with the data
+#### 5. The default material ships with the data; the pipelines ship with the renderer
 
-The default material, the shader sources and the default pipelines are all data: files and assets the store loads by name. The data crate declares its `res/` and `shader_sources/` folders and installs the PBR pipeline when it registers, so they exist before any project code runs, even in a headless run. A shipping build packs those folders beside the project's own `res/`.
+The default material and its fallback textures are data: files and assets the store loads by name, in the data crate's `res/` folder. The pipelines and the shaders that draw them are the renderer's own, in the GPU module's `res/shaders/`, because a different renderer draws them with different code. A shipping build packs both `res` folders beside the project's own.
 
 #### What does the split cost?
 
 The GPU module compiles in its own copy of the data crate's types. So when the data crate changes, the GPU module must be rebuilt as well, even if its own code did not change. The host does this automatically, in the same frame boundary as the data crate's reload (see [Stage 7](#stage-7-how-does-rendering-survive-a-hot-reload)).
 
-| Question                              | `pill_master_renderer_data` | `pill_master_renderer` |
+| Question                              | `pill_rendering` | `pill_renderer` |
 | ------------------------------------- | --------------------------- | ---------------------- |
 | Does your project depend on it?       | Yes                         | No                     |
 | Loaded in a headless run?             | Yes                         | No                     |
 | Links wgpu?                           | No                          | Yes                    |
 | Registers components and asset types? | Yes, all of them            | None                   |
-| Registers ECS systems?                | None                        | The `rendering` ECS system |
+| Registers systems?                | None                        | The `rendering` system |
 | Edited often while working on the renderer? | Rarely                | Often                  |
 | A reload touches the world?           | Yes: migrates its components | No                    |
 
 #### Why not put the data in `pill_renderer_api`?
 
-`pill_renderer_api` is the contract **every** renderer shares, and the host links it directly, so changing it needs a host restart. `MeshRendererComponent`, the PBR material and the bloom chain are specific to the master renderer. Another renderer would bring its own data crate with its own components. Keeping them out of the contract keeps the contract small and stable, and lets the data crate be hot reloaded.
+`pill_renderer_api` is the contract **every** renderer shares, and the host links it directly, so changing it needs a host restart. `MeshRendererComponent`, the PBR material and the bloom chain are specific to this renderer. Another renderer - `pill_embedded_renderer`, for one - brings its own drawing code and names the same data crate: a renderer declares which data crate it draws with through `renderer_data` in its own manifest, and the host refuses a renderer that names none. Keeping the game-facing types out of the contract keeps the contract small and stable, and lets the data crate be hot reloaded.
 
 ### Why is the contract its own crate?
 
 The host has to call the renderer, but in development mode the renderer is a DLL that is rebuilt while the program runs. The host cannot depend on code that changes under it. It depends only on `pill_renderer_api`, which defines the `PillRenderer` trait and the frame format. Any renderer that implements the trait can be plugged in.
 
-> **Example:** in development mode, the host loads `pill_master_renderer` as a DLL and calls its `pill_renderer_attach` export with the window's handles. The export returns a `PillRenderer` trait object. From then on, the host calls `render`, `resize_surface` and the other trait methods through it, without knowing that wgpu exists.
+> **Example:** in development mode, the host loads `pill_renderer` as a DLL and calls its `pill_renderer_attach` export with the window's handles. The export returns a `PillRenderer` trait object. From then on, the host calls `render`, `resize_surface` and the other trait methods through it, without knowing that wgpu exists.
 
 ### How does the renderer get attached in each mode?
 
 | Mode                         | Where the GPU module comes from                    | How it is attached                                   |
 | ---------------------------- | -------------------------------------------------- | ---------------------------------------------------- |
 | Development, windowed        | A DLL the host builds and loads                    | The `pill_renderer_attach` export (blocking)         |
-| Shipping, windowed           | Linked statically into the executable              | `pill_master_renderer::attach`, which returns a future |
+| Shipping, windowed           | Linked statically into the executable              | `pill_renderer::attach`, which returns a future |
 | Browser                      | Linked statically, compiled to WebAssembly         | The same future, awaited, because a browser cannot block |
 | Headless (any mode)          | Not loaded                                         | `HeadlessRenderer`                                   |
 
-The `renderer:` key in `project_settings.yaml` picks the renderer (`pill_master_renderer` by default, `none` for no renderer).
+The `host.renderer` key in `project_settings.yaml` picks the renderer: empty uses the renderer the enabled
+modules provide, `none` turns rendering off.
 
 ---
 
@@ -331,7 +339,7 @@ A **pipeline** decides how the picture looks. A pipeline is an ordered list of *
 
 A pass writes either the **surface** (the window's image) or an **offscreen target**, a named texture that later passes can read. A pass declares its inputs by name, so the passes form a chain.
 
-The default pipeline shows the idea. `pill_master_renderer_data` installs it when it loads, so every project gets it unless it picks another one:
+The default pipeline shows the idea. The GPU renderer installs it when it registers, so every project gets it unless it picks another one:
 
 ```text
  order  pass                  kind        reads           writes
@@ -364,10 +372,19 @@ Instances that no pass claims are not lost. The first geometry pass that names a
 
 It builds the passes, puts them in a pipeline asset and hands the pipeline to the `RenderingManager`. The renderer starts using it in the next update.
 
-> **Example:** the `cube` example replaces the default PBR chain with the one-pass simple pipeline.
+> **Example:** a project replaces the default PBR chain with one geometry pass on the simple shader, which writes the window and skips post-processing.
 >
 > ```rust
-> let pipeline = simple_pipeline::install(assets)?;   // one geometry pass → surface
+> let shader = assets
+>     .handle_by_name::<Shader>("shaders/simple_pipeline/default_lit_fragment.hlsl")
+>     .ok_or("the simple shader is not installed")?;
+> let pass = assets.add(
+>     RenderPass::new("my_project.simple")
+>         .with_kind(PassKind::Geometry)
+>         .with_shader(shader)
+>         .with_target(PassTarget::Surface),
+> );
+> let pipeline = assets.add(RenderingPipeline::new().with_pass(pass));
 >
 > world
 >     .get_resource_mut::<RenderingManager>()
@@ -388,9 +405,19 @@ It builds the passes, puts them in a pipeline asset and hands the pipeline to th
 
 `RenderingManager::clear()` drops the pipeline and puts the renderer on its **built-in chain**: one geometry pass that draws every instance into the surface through its own material.
 
+### Can a project add a pass without replacing the chain?
+
+Yes, with an **appended** pass. `RenderingManager::set_append_pipeline(owner, pipeline, surfaces, order)` adds one, and `clear_append_pipeline(owner)` removes it. The entry belongs to the `owner` that asked for it, so asking twice replaces it instead of stacking a copy, and `order` places it among the other owners' passes: the higher the number, the later it runs.
+
+Each appended pass says where it runs with a `PassSurfaces`: `Every` means every surface the frame draws, a game's window included, and `EditorViews` means only the surfaces the frame marks as editor views - which is how the editor adds a pass of its own without drawing it in a game.
+
+Appended passes run after the surface's chain, without clearing, so they draw over the picture the chain left. A pass that reads the surface's depth buffer asks for the reserved input name `depth` (`DEPTH_INPUT`) instead of a colour target.
+
+> **Example:** a project adds a fullscreen pass that draws a vignette over the finished picture on every surface. It keeps the surface's own chain, appends one pass with `PassSurfaces::Every`, and does not have to copy the chain to do it.
+
 ### Is the pass list rebuilt every update?
 
-No. The `rendering` ECS system turns the pipeline into `ResolvedPass` values only when the asset store's revision or the selected pipeline changes. Each time it does, it increases `chain_generation`. The renderer compares that number with the one its GPU objects were built from. An unchanged frame costs one number comparison.
+No. The `rendering` system turns the pipeline into `ResolvedPass` values only when the asset store's revision or the selected pipeline changes. Each time it does, it increases `chain_generation`. The renderer compares that number with the one its GPU objects were built from. An unchanged frame costs one number comparison.
 
 ---
 
@@ -406,7 +433,7 @@ Each shader source has a `.meta` file beside it that lists the shader's **slots*
 >
 > ```json
 > "settings": {
->   "vertex": "common_shaders/default_vertex.wgsl",
+>   "vertex": "shaders/common_shaders/default_vertex.wgsl",
 >   "parameters": [
 >     { "name": "tint",        "type": "Color" },
 >     { "name": "specularity", "type": "Scalar" }
@@ -456,13 +483,15 @@ A pass can carry its own parameters and textures, or name a material. When it do
 
 wgpu runs WGSL, but Pill's shaders are written in HLSL. A tool called `slangc` **cooks** each HLSL source into WGSL:
 
-- The data crate's own shaders are cooked when it builds.
+- The renderer's own shaders under `res/shaders/` are cooked when its module builds.
 - A project's shaders under `res` are cooked when the development host starts.
 - In a windowed development host, a watcher re-cooks an edited `.hlsl` file and applies it live.
 
-The file name decides the stage: `*_fragment.hlsl` starts at `fs_main`, and `*_vertex.hlsl` starts at `vs_main`. Any other name is refused rather than guessed. The cooker takes `slangc` from `PILL_SLANGC`, or from the first `slangc` on `PATH`.
+The file name decides the stage: `*_fragment.hlsl` starts at `fs_main`, and `*_vertex.hlsl` starts at `vs_main`. A ray tracing or compute stage is named after the stage it holds - `*_raygen.hlsl`, `*_miss.hlsl`, `*_closesthit.hlsl`, `*_anyhit.hlsl`, `*_intersection.hlsl`, `*_compute.hlsl` - and cooks to SPIR-V instead, because WGSL cannot express it. Any other name is refused rather than guessed. The cooker takes `slangc` from `PILL_SLANGC`, or from the first `slangc` on `PATH`.
 
-> **Example:** you save `pbr_fragment.hlsl` with a new lighting term. The host's watcher re-cooks it into `pbr_fragment.wgsl` and hands the new text to the data crate. The data crate writes it into the `Shader` asset, which raises its content version. On the next update, the renderer's asset sync (Stage 4) rebuilds that one shader's pipeline, and the materials that use it. No module is rebuilt.
+A folder named `include` holds headers rather than stages. Every `include` folder in a tree is on that tree's include path, and the project's tree also searches the loaded modules' `include` folders after its own, so a project shader can include `pbr_surface.hlsl` and shade the same surface the default shader does. A project header with the same name hides the module's copy.
+
+> **Example:** you save `pbr_fragment.hlsl` with a new lighting term. The host's watcher re-cooks it into `pbr_fragment.wgsl` and hands the new text to the renderer. The renderer writes it into the `Shader` asset, which raises its content version. On the next update, the renderer's asset sync (Stage 4) rebuilds that one shader's pipeline, and the materials that use it. No module is rebuilt.
 
 ---
 
@@ -472,7 +501,7 @@ Rendering survives a hot reload because **the world never holds anything that be
 
 ### What happens when the GPU module itself is edited?
 
-The host rebuilds `pill_master_renderer` and swaps it in, much like any other extension, with one extra step around the swap:
+The host rebuilds `pill_renderer` and swaps it in, much like any other extension, with one extra step around the swap:
 
 1. The host builds and loads the new renderer DLL. The old renderer keeps drawing until this succeeds.
 2. Just before the old DLL is retired, the host **detaches** the old renderer. Its destructor runs inside the old DLL, while that DLL is still loaded.
@@ -485,7 +514,7 @@ The scene does not notice: entities, components, assets and the pass list all st
 
 The GPU module contains a compiled copy of the data crate's types, so it must be rebuilt too. The host reloads the data crate and then rebuilds the renderer **in the same frame boundary**, so no update runs with mismatched code.
 
-If a component's layout changed and the renderer could not be rebuilt against it, the host **pauses** the `rendering` ECS system and logs `rendering paused`. The window keeps its last picture until a renderer edit builds and loads. Drawing with the wrong layout would read memory as the wrong type.
+If a component's layout changed and the renderer could not be rebuilt against it, the host **pauses** the `rendering` system and logs `rendering paused`. The window keeps its last picture until a renderer edit builds and loads. Drawing with the wrong layout would read memory as the wrong type.
 
 ### Why is the frame written with keys and `BTreeMap`s?
 
@@ -501,8 +530,8 @@ The resources that cross the boundary (`RenderFrame`, `RenderingManager`, `Surfa
 | ---------------------------- | ---------------------------------------- | ---------------------------------- |
 | A material, texture or mesh file | That asset's GPU copy                  | Everything else                    |
 | An `.hlsl` shader            | That shader's pipeline and its materials | Everything else; no module rebuild |
-| `pill_master_renderer` code  | The whole renderer and its GPU cache     | The world, assets and pass list    |
-| `pill_master_renderer_data` code | The data crate, then the renderer    | The world's values                 |
+| `pill_renderer` code  | The whole renderer and its GPU cache     | The world, assets and pass list    |
+| `pill_rendering` code | The data crate, then the renderer    | The world's values                 |
 | Your project code            | Nothing in the renderer                  | Everything                         |
 
 ---
@@ -527,7 +556,7 @@ The **overlay** is everything drawn **after** the pipeline, on top of its pictur
 
 The overlay reads the depth buffer the geometry passes left, so a mesh in front of a depth-tested line hides it. The editor's tools (outlines, gizmo, grid) appear only on surfaces bound to an editor camera, never on the project's own window.
 
-The UI comes last. A project that draws its own egui UI publishes draw lists into the world's `UiFrameSlot`. The `rendering` ECS system moves them into `RenderFrame.ui`, and the renderer's UI painter draws them over each surface.
+The UI comes last. A project that draws its own egui UI publishes draw lists into the world's `UiFrameSlot`. The `rendering` system moves them into `RenderFrame.ui`, and the renderer's UI painter draws them over each surface.
 
 ### How does picking work?
 
@@ -536,6 +565,14 @@ The UI comes last. A project that draws its own egui UI publishes draw lists int
 The answer arrives **a few updates later**, when the GPU has finished. The frame that asked never waits for it. The frontend moves the answer into `PickResults`, where the editor reads it. A pick on a surface that was not drawn is answered at once, with no hit.
 
 **Previews** work the same way: the editor asks for a small off-screen render of an asset (a mesh or material thumbnail), the renderer draws at most one per update, and the image comes back a few updates later.
+
+### What else can the renderer do?
+
+Two things sit beside the chain rather than inside it.
+
+**Hardware ray tracing** is a build option of the GPU module: `modules.pill_renderer.build.ray_tracing: true` turns on the `ray_tracing` cargo feature. When the build carries it, the device is Vulkan and the adapter offers the ray tracing extensions, the renderer traces the key light's shadows and the surfaces' reflections and logs `ray tracing` with `state=on`; otherwise it logs `state=off` and the reason. The game switches the traced shadows per frame with the `RayTracedShadows` resource and the reflections with `RayTracedReflections`, both defaulting to on and neither restored by Play. The traced stages live in `res/shaders/raytracing/` and cook to SPIR-V, because WGSL cannot express a ray tracing stage; a ray tracing or compute stage is therefore embedded when the module builds, not hot-reloaded.
+
+**A second renderer** exists for devices without a GPU. `pill_embedded_renderer` implements the same `PillRenderer` contract, links the same data crate and the same shared logic, and draws the same frame with a CPU rasterizer into an RGB565 panel framebuffer - 240x240 by default, set with `PILL_PANEL_WIDTH` and `PILL_PANEL_HEIGHT`. A frontend shows it through `PillRenderer::panel_frame`, which returns the packed pixels borrowed from the renderer's buffer. A renderer that presents through a graphics device answers `None`, so the method costs nothing there. A shipping bundle links one renderer per target: the processor renderer tags `renderer_target = 'cfg(target_os = "espidf")'` in its manifest and gets the device build, and every other target gets the GPU renderer. The `embedded_panel` example is a complete project built on it.
 
 ---
 
@@ -546,23 +583,29 @@ The answer arrives **a few updates later**, when the GPU has finished. The frame
 | The `PillRenderer` trait, `HeadlessRenderer`     | `modules/rendering/pill_renderer_api/src/api.rs`                              |
 | `RenderFrame`, `ResolvedPass`, `PassSettings`    | `modules/rendering/pill_renderer_api/src/frame.rs`                            |
 | Surfaces and camera bindings                     | `modules/rendering/pill_renderer_api/src/surface.rs`                          |
-| Picking and previews (contract)                  | `modules/rendering/pill_renderer_api/src/picking.rs`, `preview.rs`            |
+| Debug drawing, the styles and depth looks        | `modules/rendering/pill_renderer_api/src/debug_draw.rs`                        |
+| The component gizmos                             | `modules/rendering/pill_renderer_api/src/gizmos.rs`                            |
+| Picking, previews, the grid, the editor views    | `modules/rendering/pill_renderer_api/src/editor/`                              |
 | UI draw lists                                    | `modules/rendering/pill_ui_frame/`                                            |
-| Components, assets, `RenderingManager`           | `modules/extensions/pill_master_renderer/modules/runtime/data/src/`      |
-| Default pipelines (simple, PBR, post-processing, skybox) | `.../data/src/config/`                           |
-| Shader sources (HLSL)                            | `.../data/shader_sources/`                               |
-| The `rendering` ECS system                       | `modules/extensions/pill_master_renderer/modules/runtime/gpu/src/frame.rs`   |
-| `Renderer::render` and window recording          | `.../gpu/src/renderer.rs`                                    |
-| Asset sync and the draw queue                    | `.../gpu/src/rendering_resources_manager.rs`, `render_queue.rs` |
-| Pass chain GPU objects and planning              | `.../gpu/src/chain.rs`                                       |
-| Instanced drawing                                | `.../gpu/src/drawers/mesh_drawer.rs`, `instance.rs`          |
-| Overlay, picking, grid                           | `.../gpu/src/overlay/`                                       |
+| Components, assets, `RenderingManager`           | `modules/extensions/rendering/pill_rendering_core/modules/runtime/data/src/`      |
+| Frame building, camera maths, draw order, picking | `modules/extensions/rendering/pill_rendering_core/modules/runtime/core/src/`      |
+| The default pipelines, the sky and the post-processing | `.../pill_renderer/modules/runtime/src/config/`                          |
+| Shader sources (HLSL) and their headers          | `.../pill_renderer/modules/runtime/res/shaders/`                          |
+| The default material and the fallback textures   | `.../pill_rendering_core/modules/runtime/data/res/`                        |
+| The `rendering` system                       | `modules/extensions/rendering/pill_renderer/modules/runtime/src/frame.rs`   |
+| The ray tracing path                             | `.../pill_renderer/modules/runtime/src/ray_tracing/` and its `res/shaders/raytracing/` |
+| The processor renderer and its panel             | `modules/extensions/rendering/pill_embedded_renderer/modules/runtime/src/` |
+| `Renderer::render` and window recording          | `.../pill_renderer/modules/runtime/src/renderer.rs`                          |
+| Asset sync and the draw queue                    | `.../pill_renderer/modules/runtime/src/rendering_resources_manager.rs`, `render_queue.rs` |
+| Pass chain GPU objects and planning              | `.../pill_renderer/modules/runtime/src/chain.rs`                              |
+| Instanced drawing                                | `.../pill_renderer/modules/runtime/src/drawers/mesh_drawer.rs`, `instance.rs` |
+| Overlay, picking, grid                           | `.../pill_renderer/modules/runtime/src/overlay/`                              |
 | Loading and reloading the GPU module             | `modules/hosting/pill_development_host/src/renderer_module.rs`, `runtime.rs`  |
 | Calling `render` every update                    | `modules/hosting/pill_player/src/rendering.rs` (`AttachedRenderer`)           |
 
 ## Which log lines show what the renderer did?
 
-The renderer logs under `engine::rendering`. Set `engine::rendering: debug` under `logging: targets:` in `project_settings.yaml` for the per-shader and per-material detail.
+The renderer logs under `engine::rendering`. Set `engine::rendering: debug` under `host.logging.targets` in `project_settings.yaml` for the per-shader and per-material detail.
 
 | Log line                                       | Means                                                                    |
 | ---------------------------------------------- | ------------------------------------------------------------------------ |

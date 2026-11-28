@@ -6,7 +6,7 @@ An entity is one object in the world: a player, a bullet, a camera, a light. An 
 
 ## At a glance
 
-| You want to...                          | In code that owns the world                         | Inside an ECS system                                  |
+| You want to...                          | In code that owns the world                         | Inside a system                                  |
 | --------------------------------------- | --------------------------------------------------- | ----------------------------------------------------- |
 | create an entity                        | `world.create_entity().with(...).build()`           | `commands.create_entity().with(...).build()`          |
 | destroy an entity                       | `world.destroy_entity(entity)`                      | `commands.destroy_entity(entity)`                     |
@@ -19,9 +19,9 @@ An entity is one object in the world: a player, a bullet, a camera, a light. An 
 
 An entity is an id, and nothing else. Its data lives in its components.
 
-> **Example:** a falling crate is an entity with a `TransformComponent` (where it is), a `MeshRendererComponent` (how it looks) and a `Velocity` (how it moves). Remove the `Velocity` and the crate stops moving, because the ECS system that moves things only looks at entities that have one. Nothing else about the crate changes.
+> **Example:** a falling crate is an entity with a `TransformComponent` (where it is), a `MeshRendererComponent` (how it looks) and a `Velocity` (how it moves). Remove the `Velocity` and the crate stops moving, because the system that moves things only looks at entities that have one. Nothing else about the crate changes.
 
-This is the main difference from object-oriented code: you do not write a `Crate` class with methods. You give an entity the components that describe it, and ECS systems act on every entity that has the components they need. See [components.md](components.md) and [systems.md](systems.md).
+This is the main difference from object-oriented code: you do not write a `Crate` class with methods. You give an entity the components that describe it, and systems act on every entity that has the components they need. See [components.md](components.md) and [systems.md](systems.md).
 
 ## How do I create an entity?
 
@@ -42,7 +42,7 @@ let crate_entity = world
 - `build()` returns a `Result`, because creating an entity can fail, for example when a component type was never registered.
 - The value it returns is an `Entity`: a small, copyable handle you can store and use later.
 
-Create entities like this in code that has the world: your module's registration function, a scene setup function, a test. Inside an ECS system, use `Commands` instead; see [How do I create or destroy entities from inside an ECS system?](#how-do-i-create-or-destroy-entities-from-inside-an-ecs-system)
+Create entities like this in code that has the world: your module's registration function, a scene setup function, a test. Inside a system, use `Commands` instead; see [How do I create or destroy entities from inside a system?](#how-do-i-create-or-destroy-entities-from-inside-a-system)
 
 ## How do I add or remove a component later?
 
@@ -55,7 +55,7 @@ world.remove_component::<Velocity>(crate_entity)?;
 
 Both return a `Result`: the entity may no longer exist, or may not have the component you remove.
 
-Adding or removing a component changes which ECS systems see the entity from the next time they run, because their queries match entities by the components they have.
+Adding or removing a component changes which systems see the entity from the next time they run, because their queries match entities by the components they have.
 
 ## How do I destroy an entity?
 
@@ -81,9 +81,9 @@ assert!(!world.is_entity_valid(enemy));
 
 So storing an `Entity` (in a component, a resource or a list) is safe. Before using a stored handle, check `is_entity_valid`, or expect lookups such as `get_component` to return `None`.
 
-## How do I create or destroy entities from inside an ECS system?
+## How do I create or destroy entities from inside a system?
 
-Take `Commands` as a parameter. Commands are **deferred**: they are collected while ECS systems run and applied at the end of the update, so no ECS system sees the world change halfway through its own loop.
+Take `Commands` as a parameter. Commands are **deferred**: they are collected while systems run and applied at the end of the update, so no system sees the world change halfway through its own loop.
 
 ```rust
 // Spawns a bullet for every gun whose trigger is held.
@@ -102,7 +102,7 @@ fn fire_guns(mut commands: Commands, mut guns: Query<(&Gun, &TransformComponent)
 
 - `commands.create_entity().build()` returns the new `Entity` at once, so you can store it, but the entity only exists in the world after the update ends.
 - `commands.destroy_entity(entity)`, `add_component_to_entity` and `remove_component_from_entity` work the same way.
-- An ECS system that takes `Commands` always runs on its own, never alongside other ECS systems. Use it when you need it, not by default.
+- A system that takes `Commands` always runs on its own, never alongside other systems. Use it when you need it, not by default.
 
 ## How do I find a specific entity?
 
@@ -143,8 +143,8 @@ Yes. Entities belong to the world, and the world is not reloaded. When your code
 
 | What                                                       | Where                                                       |
 | ---------------------------------------------------------- | ----------------------------------------------------------- |
-| `Entity`, generations, `EntityId`                          | `pill_engine_core`, `entity.rs`                             |
-| `create_entity`, `destroy_entity`, `is_entity_valid`       | `pill_engine_core`, `world/mod.rs`                          |
-| `add_component`, `remove_component`, `get_component`       | `pill_engine_core`, `world/components.rs`                   |
-| `Commands`                                                 | `pill_engine_core`, `commands.rs`                           |
+| `Entity`, generations, `EntityId`                          | `pill_engine_core`, `ecs/entity.rs`                             |
+| `create_entity`, `destroy_entity`, `is_entity_valid`       | `pill_engine_core`, `ecs/world/mod.rs`                          |
+| `add_component`, `remove_component`, `get_component`       | `pill_engine_core`, `ecs/world/components.rs`                   |
+| `Commands`                                                 | `pill_engine_core`, `ecs/commands.rs`                           |
 | A real project creating entities                           | `examples/pills/pills_rust/src/game.rs`, `spawn_pills`      |

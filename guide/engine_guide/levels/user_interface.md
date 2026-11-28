@@ -6,7 +6,7 @@ Pill draws user interfaces with [egui](https://github.com/emilk/egui), an immedi
 
 There are two separate UIs, and they are built differently:
 
-- **The project's UI** (a score, a menu, a debug panel) runs as one of your ECS systems. egui's output is converted into plain draw data, and the renderer paints it over the window. The renderer never sees egui.
+- **The project's UI** (a score, a menu, a debug panel) runs as one of your systems. egui's output is converted into plain draw data, and the renderer paints it over the window. The renderer never sees egui.
 - **The editor's UI** (the dock, the Inspector, the Assets tab) runs in a hot-reloadable extension, and the editor's executable paints it in a transparent layer above the scene views.
 
 In both, the UI's long-lived state lives in a shared library or a world resource, never inside a DLL that hot reload replaces. That is what lets you edit UI code while the UI stays on screen, with its open windows and typed text intact.
@@ -32,7 +32,7 @@ This page assumes you know how a frame is drawn. If not, read [Rendering](render
 
 ## Stage 1: How do I draw UI in my project?
 
-A project needs **two things**: install the UI from its entry point, and draw it every update from an ECS system.
+A project needs **two things**: install the UI from its entry point, and draw it every update from a system.
 
 **Step 1: depend on `pill_project_ui`.** It brings egui with it. Never add egui to your project yourself: every module must use the one copy `pill_project_ui` pins.
 
@@ -59,7 +59,7 @@ The install must run again after every hot reload, because a reload releases the
 | `#[pill_project]`                         | `init`             | With no `register` function, `init` runs on every load      |
 | `#[pill_project(register = my_register)]` | `my_register`      | `init` runs only once; `register` runs on every load        |
 
-**Step 3: draw the UI from an ECS system.** The system captures this update's input, then calls `GameUi::run` with a closure that describes the UI.
+**Step 3: draw the UI from a system.** The system captures this update's input, then calls `GameUi::run` with a closure that describes the UI.
 
 > **Example:** a small panel with a score and a reset button.
 >
@@ -113,7 +113,7 @@ The `circus_demo` and `pills_awakens` examples under `examples/local/` both have
 
 ## Stage 2: What happens every update?
 
-Your UI ECS system builds the UI during the update, and the renderer paints it at the end, over the 3D picture.
+Your UI system builds the UI during the update, and the renderer paints it at the end, over the 3D picture.
 
 ```text
  one update
@@ -121,14 +121,14 @@ Your UI ECS system builds the UI during the update, and the renderer paints it a
   Input (engine)
      │  InputFrame::capture
      ▼
-  your UI ECS system ── GameUi::run ──────────────────────────────────────────┐
+  your UI system ── GameUi::run ──────────────────────────────────────────────┐
      │                                                                        │
      │  1. engine input → egui events                                         │
      │  2. egui runs your closure → shapes                                    │
      │  3. shapes → triangles → a plain DrawList (+ changed images)           │
      │  4. publish the UiFrame into UiFrameSlot                               │
      ▼                                                                        │
-  `rendering` post-update ECS system: takes the frame out of the slot         │
+  `rendering` post-update system: takes the frame out of the slot             │
      │  into RenderFrame.ui                                                   │
      ▼                                                                        │
   the renderer draws the 3D scene, the overlay, then the UI on top ◄──────────┘
@@ -138,7 +138,7 @@ Your UI ECS system builds the UI during the update, and the renderer paints it a
 2. **egui runs your closure.** The closure adds widgets, egui decides what was clicked and hovered, and lays everything out as shapes.
 3. **Shapes become a plain draw list.** egui turns the shapes into triangles. `pill_project_ui` copies those triangles into a `DrawList` from `pill_ui_frame`: vertices, indices, and a list of commands (draw these indices with this texture, clip to this rectangle).
 4. **The frame waits in the slot.** `GameUi::run` publishes the `UiFrame` into the `UiFrameSlot` resource. If a previous frame was never taken, it is replaced: the renderer always gets the newest UI.
-5. **The `rendering` ECS system takes it.** It runs after your ECS systems (it is a post-update ECS system), moves the frame from the slot into `RenderFrame.ui`, and the renderer's UI painter draws it last, over each window.
+5. **The `rendering` system takes it.** It runs after your systems (it is a post-update system), moves the frame from the slot into `RenderFrame.ui`, and the renderer's UI painter draws it last, over each window.
 
 > **Example:** the player clicks **Reset**. In that update, the bridge turns the press into an egui click event, the closure's `button("Reset").clicked()` returns `true`, the score becomes zero, the label in the same closure shows `Points: 0`, and the renderer paints the panel with the new label at the end of the update.
 
@@ -155,7 +155,7 @@ Everything in `pill_ui_frame` is plain data that any renderer can draw:
 | `UiTexture`   | One whole image: id, size, RGBA pixels, a revision number                            |
 | `UiFrame`     | Every `UiDraw` of this update, plus the images that changed                         |
 
-The renderer's UI painter (`pill_master_renderer`'s `ui` module) uploads changed images, turns each clip rectangle into a GPU scissor rectangle, and draws each list in one call per surface.
+The renderer's UI painter (`pill_renderer`'s `ui` module) uploads changed images, turns each clip rectangle into a GPU scissor rectangle, and draws each list in one call per surface.
 
 ---
 
@@ -164,7 +164,7 @@ The renderer's UI painter (`pill_master_renderer`'s `ui` module) uploads changed
 Because each crate solves one problem: keeping UI state alive through hot reload, keeping egui out of the renderer, and sharing one look between the project and the editor.
 
 ```text
-   your project ────► pill_project_ui ─────────► pill_ui_frame ◄──── pill_master_renderer
+   your project ────► pill_project_ui ─────────► pill_ui_frame ◄──── pill_renderer
                       (egui context,               (plain draw data,     (paints the
                        input, textures)             UiFrameSlot)          draw lists)
                            │
@@ -206,7 +206,7 @@ A project never names the kit directly. It reaches it as `pill_project_ui::kit`.
 
 ## Stage 4: How do the UI and the project share input?
 
-The UI and the rest of your project read the **same** input. egui does not consume anything: a click on a button is also a click in the engine's `Input`. Your ECS systems decide whether to ignore input the UI is using.
+The UI and the rest of your project read the **same** input. egui does not consume anything: a click on a button is also a click in the engine's `Input`. Your systems decide whether to ignore input the UI is using.
 
 After every pass, `GameUi` records what the UI claimed:
 
@@ -215,7 +215,7 @@ After every pass, `GameUi` records what the UI claimed:
 | `GameUi::wants_pointer()`  | The pointer is over a UI window, or the UI is dragging something             |
 | `GameUi::wants_keyboard()` | A UI text field has keyboard focus                                           |
 
-> **Example:** a camera ECS system turns the view while the right mouse button is held. Without a check, dragging a UI slider with the right button would also spin the camera. The `circus_demo` camera checks first:
+> **Example:** a camera system turns the view while the right mouse button is held. Without a check, dragging a UI slider with the right button would also spin the camera. The `circus_demo` camera checks first:
 >
 > ```rust
 > let ui_wants_pointer = game_ui.get().is_some_and(GameUi::wants_pointer);
@@ -226,9 +226,9 @@ After every pass, `GameUi` records what the UI claimed:
 > };
 > ```
 >
-> Its game ECS system does the same with `wants_keyboard()`, so typing into a text field does not also trigger keyboard shortcuts.
+> Its game system does the same with `wants_keyboard()`, so typing into a text field does not also trigger keyboard shortcuts.
 
-The flags describe the **last** pass. If your ECS system runs before the UI ECS system in the same update, it reads the previous update's answer. One update late is fine for gating input, and it means the order of the two ECS systems does not matter.
+The flags describe the **last** pass. If your system runs before the UI system in the same update, it reads the previous update's answer. One update late is fine for gating input, and it means the order of the two systems does not matter.
 
 ---
 
@@ -240,7 +240,7 @@ egui reports texture changes as **deltas**: the whole image when a texture is ne
 
 So `pill_project_ui` keeps a **texture mirror**: a full copy of every texture egui handed out, with a revision number. Each delta patches the copy and bumps its revision, and the frame carries the **whole** changed image. The renderer's UI painter uploads an image whenever its revision differs from the one it last uploaded.
 
-> **Example:** the renderer module is hot reloaded. The new UI painter has no textures. On its first frame, the `rendering` ECS system asks the slot for a resend (`request_texture_resend`). The next `GameUi::run` sees the new request and carries every mirrored image again. The new painter uploads them, and the UI's text appears in the same update instead of drawing as empty boxes.
+> **Example:** the renderer module is hot reloaded. The new UI painter has no textures. On its first frame, the `rendering` system asks the slot for a resend (`request_texture_resend`). The next `GameUi::run` sees the new request and carries every mirrored image again. The new painter uploads them, and the UI's text appears in the same update instead of drawing as empty boxes.
 
 Pixels in the frame use straight alpha: each colour channel is stored as it is, not multiplied by alpha. egui's own pixels are premultiplied, so the mirror converts them on the way in.
 
@@ -290,7 +290,7 @@ The rule that makes this safe: **a base theme is always complete, and a `.theme`
 
 ### Does a theme change apply live?
 
-Yes. A `.theme` file is an ordinary asset. When you save it, the asset store reimports it, and an ECS system that `install_with_theme` registers (`ui_theme`) sees the new content version, merges again and applies the result. The log says `[ui] theme applied`. Fonts work the same way: edit a `.ttf` under `res`, and the UI picks it up.
+Yes. A `.theme` file is an ordinary asset. When you save it, the asset store reimports it, and a system that `install_with_theme` registers (`ui_theme`) sees the new content version, merges again and applies the result. The log says `[ui] theme applied`. Fonts work the same way: edit a `.ttf` under `res`, and the UI picks it up.
 
 A theme is applied **only when something changed**. Installing fonts in egui is expensive, so `GameUi` remembers which fonts it installed and skips the install when they are the same.
 
@@ -331,9 +331,9 @@ The UI survives because **all of its long-lived state lives outside the DLL that
 
 1. The host swaps your project's DLL.
 2. The new DLL's entry point calls `install_with_theme` again (Stage 1 says which entry point). That registers the `GameUi` and `UiFrameSlot` types for the new generation, but **keeps the existing values**: it inserts a new `GameUi` only when the world has none. It applies the theme again only if the theme or the fonts changed.
-3. Your UI ECS system, now from the new DLL, calls `run` on the same `GameUi`. The context, its fonts, widget state and textures are exactly as they were.
+3. Your UI system, now from the new DLL, calls `run` on the same `GameUi`. The context, its fonts, widget state and textures are exactly as they were.
 
-Your UI ECS system can also be a `#[pill_hot]` function. Then a body edit is **hot patched**: only that one function is replaced, and nothing reloads at all. `circus_demo`'s `ui.rs` explains how to keep a hot UI file patchable.
+Your UI system is patchable like any other: in a development build it runs through a dispatch slot, so a body edit is **hot patched** - only that one function is replaced, and nothing reloads at all. `circus_demo`'s `ui.rs` explains how to keep a hot UI file patchable.
 
 ### What is the one rule your UI code must follow?
 
@@ -353,7 +353,7 @@ The UI does not notice. The UI state lives in `pill_project_ui`, not in the rend
 
 | Edit                              | What happens to the UI                                                |
 | --------------------------------- | --------------------------------------------------------------------- |
-| A `#[pill_hot]` UI ECS system body | Hot patched; nothing reloads                                          |
+| A UI system's body          | Hot patched; nothing reloads                                          |
 | Other project code                | The project reloads; `GameUi` and its context are kept                 |
 | `res/ui/*.theme` or a font        | Reimported; the theme is merged and applied again                     |
 | The renderer module               | The painter is rebuilt and re-uploads every texture                   |
@@ -371,7 +371,7 @@ The editor uses egui too, but it is built the other way around: the UI is a hot-
  owns the window, the GPU device, the input
      │
      │  writes EguiShellInput (window size, events, cursor)
-     ├──────────────────────────────────────────►  `egui_shell` post-update ECS system
+     ├──────────────────────────────────────────►  `egui_shell` post-update system
      │                                              runs one egui pass: the menu bar, the dock,
      │                                              Entities, Inspector, Assets, Systems, ...
      │  reads EguiShellFrame (triangles, textures,  │
@@ -432,12 +432,12 @@ The tab bodies are `#[pill_hot_fn]` functions, so editing one tab's code is usua
 
 | Question                          | Project UI (`pill_project_ui`)               | Editor UI (shell module)                            |
 | --------------------------------- | -------------------------------------------- | --------------------------------------------------- |
-| Where does the egui pass run?     | Your ECS system, via `GameUi::run`           | The `egui_shell` post-update ECS system              |
-| Who paints it?                    | The project's renderer (`pill_master_renderer`) | The editor executable, with `egui-wgpu`          |
+| Where does the egui pass run?     | Your system, via `GameUi::run`           | The `egui_shell` post-update system              |
+| Who paints it?                    | The project's renderer (`pill_renderer`) | The editor executable, with `egui-wgpu`          |
 | What crosses to the painter?      | Plain `pill_ui_frame` data                   | egui's own triangles, through one shared egui copy  |
 | Where is it drawn?                | Over the 3D picture, in the same window      | In an overlay above the scene's child windows       |
 | Where does the context live?      | `GameUi`, in the `pill_project_ui` DLL       | `EguiShellState`, in the `pill_editor_core` DLL     |
-| How does it change the world?     | Directly, like any ECS system                | Through commands the executable applies             |
+| How does it change the world?     | Directly, like any system                | Through commands the executable applies             |
 | Ships with the project?           | Yes, in every build                          | Never; development only                             |
 
 The project's UI also runs inside the editor: it is drawn on the project's primary surface, which is the window the editor's `Game` tab shows.
@@ -455,8 +455,8 @@ The project's UI also runs inside the editor: it is drawn on the project's prima
 | Draw data, `UiFrameSlot`                    | `modules/rendering/pill_ui_frame/src/`                                      |
 | `Theme`, `.theme` files, fonts              | `modules/ui/pill_ui_theme/src/`                                             |
 | Theme → egui style, `ChunkyButton`          | `modules/ui/pill_ui_kit/src/`                                               |
-| The renderer's UI painter                   | `modules/extensions/pill_master_renderer/modules/runtime/gpu/src/ui/renderer.rs` |
-| Slot → `RenderFrame.ui`                     | `modules/extensions/pill_master_renderer/modules/runtime/gpu/src/frame.rs` |
+| The renderer's UI painter                   | `modules/extensions/rendering/pill_renderer/modules/runtime/src/ui/renderer.rs` |
+| Slot → `RenderFrame.ui`                     | `modules/extensions/rendering/pill_renderer/modules/runtime/src/frame.rs` |
 | The editor's model, boundary, session       | `modules/editor/pill_editor_core/src/` (`boundary.rs`, `session.rs`)        |
 | The editor's shell module and its tabs      | `modules/editor/pill_editor_shell/src/shell/`                               |
 | The editor's overlay and child windows      | `modules/editor/pill_editor/src/overlay.rs`, `runner/windows.rs`            |
@@ -477,5 +477,5 @@ The project's UI also runs inside the editor: it is drawn on the project's prima
 
 - [Rendering](rendering.md): how the frame the UI is painted on is drawn.
 - [Hot reloading](hosting/hot_reloading.md): what a reload keeps and replaces, in general.
-- [Hot function patching](hosting/hot_function_patching.md): how a `#[pill_hot]` UI ECS system is patched.
+- [Hot function patching](hosting/hot_function_patching.md): how a UI system's body is patched.
 - [Editor](../editor/editor.md): running the editor.

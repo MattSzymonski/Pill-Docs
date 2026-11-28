@@ -6,16 +6,16 @@ The quick start leaves you with a spinning cube. This page points at what to rea
 
 ## How does the cube project work?
 
-[Overview](overview.md) takes the cube apart: the project folder and its files, the assets it loads, the entities and components in the scene, the resource it registers, and the ECS system that spins the cube every update. Read it before the concept pages - everything they describe appears in that one small project.
+[Overview](overview.md) takes the cube apart: the project folder and its files, the assets it loads, the entities and components in the scene, the resource it registers, and the system that spins the cube every update. Read it before the concept pages - everything they describe appears in that one small project.
 
 Each building block then has its own page:
 
 - [Entities](../concepts/entities.md) - one object in the world.
 - [Components](../concepts/components.md) - the data attached to an entity.
-- [ECS systems](../concepts/systems.md) - the functions that run every update.
+- [Systems](../concepts/systems.md) - the functions that run every update.
 - [Resources](../concepts/resources.md) - single values that belong to the whole world.
 - [Assets](../concepts/assets.md) - meshes, materials and every other file the project loads.
-- [Commands](../concepts/commands.md) - creating and destroying entities from inside an ECS system.
+- [Commands](../concepts/commands.md) - creating and destroying entities from inside a system.
 
 ## How do I watch a hot reload happen?
 

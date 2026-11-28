@@ -49,7 +49,7 @@ The frontend doesn't care what is behind the interface. In development mode it i
 > 1. The operating system sends a key event to the frontend's window.
 > 2. The frontend translates it into the engine's own input event and calls `push_input`.
 > 3. The window asks for a redraw, so the frontend calls `run_frame`.
-> 4. During that update, the project's ECS systems see the key press.
+> 4. During that update, the project's systems see the key press.
 > 5. The renderer draws the result into the window.
 
 ## How does `pill_standalone` work?
@@ -113,7 +113,7 @@ cd modules
 $env:PROJECT_PATH = "../examples/local/project_rs"
 cargo run --package pill_standalone                        # headless, development mode
 cargo run --package pill_standalone --features rendering   # windowed, development mode
-python ../devops/tools/build_web.py ../examples/local/master_renderer_test   # browser
+python ../devops/tools/build_web.py ../examples/local/renderer_test   # browser
 ```
 ```cmd
 cd modules
@@ -123,14 +123,14 @@ cargo run --package pill_standalone
 REM windowed, development mode
 cargo run --package pill_standalone --features rendering
 REM browser
-python ../devops/tools/build_web.py ../examples/local/master_renderer_test
+python ../devops/tools/build_web.py ../examples/local/renderer_test
 ```
 ```bash
 cd modules
 export PROJECT_PATH="../examples/local/project_rs"
 cargo run --package pill_standalone                        # headless, development mode
 cargo run --package pill_standalone --features rendering   # windowed, development mode
-python ../devops/tools/build_web.py ../examples/local/master_renderer_test   # browser
+python ../devops/tools/build_web.py ../examples/local/renderer_test   # browser
 ```
 
 Shipping mode is covered in [Build configurations](../../other/build_configurations.md).

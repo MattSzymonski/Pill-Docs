@@ -13,7 +13,7 @@ Pill's profiling is a thin layer in `pill_core` over the Tracy client. Call site
  │ profile_plot!(…)              │            │   └─▶ tracy-client ─▶ Tracy C client ─┼──TCP──▶ Tracy viewer
  └───────────────────────────────┘            │ TracyLayer (tracing)  metrics recorder│
                                               └──────────────────────────────────────┘
- pill_master_renderer DLL ── GPU timestamps ─▶ GpuTimeline (in pill_core) ───────────┘
+ pill_renderer DLL ── GPU timestamps ─▶ GpuTimeline (in pill_core) ───────────┘
 ```
 
 | Source of data                         | Where it is produced                          | How it reaches Tracy                               |
@@ -48,7 +48,7 @@ let _zone = profile_scope!("system: {}", registered_system.name);
 // expands to TracyZone::new_dynamic_lazy(|| format!("system: {}", ...), ...)
 ```
 
-> **Example:** the scheduler opens one `system: <name>` zone for every ECS system in every update. With Tracy closed, each of those zones is one call to `lane_wanted()`, which returns `false`. No string is formatted and nothing is allocated. Once Tracy connects, the same call sites start formatting names and sending zones.
+> **Example:** the scheduler opens one `system: <name>` zone for every system in every update. With Tracy closed, each of those zones is one call to `lane_wanted()`, which returns `false`. No string is formatted and nothing is allocated. Once Tracy connects, the same call sites start formatting names and sending zones.
 
 ## What are the coarse and fine lanes?
 
@@ -65,7 +65,7 @@ The switch is a `tracing` filter. When the player sets up telemetry with the `pr
 
 Two consequences follow from using a separate filter:
 
-- The `logging:` level in `project_settings.yaml` does not affect profiling. A project that logs only warnings still gets every coarse zone.
+- The `host.logging` level in `project_settings.yaml` does not affect profiling. A project that logs only warnings still gets every coarse zone.
 - Ordinary log lines do not pass the Tracy layer's filter, so the log does not flood Tracy's message list.
 
 ## Why are zones not plain `tracing` spans?
@@ -112,16 +112,16 @@ The engine marks every update as a frame, opens zones for its own steps, and plo
 
 The `frame` zone wraps the update's work but not the wait for the frame budget. `Engine::wait_for_frame_budget` runs after the zone ends, so a capped frame rate does not look like slow work.
 
-**Zones.** The main ones are the `frame` zone, `update scripts`, `execute commands`, the scheduler's batch zones, and one `system: <name>` zone per ECS system. That last zone carries the ECS system's last run tick and its average duration as zone text.
+**Zones.** The main ones are the `frame` zone, `update scripts`, `execute commands`, the scheduler's batch zones, and one `system: <name>` zone per system. That last zone carries the system's last run tick and its average duration as zone text.
 
-**Zone colors.** Tracy colors a zone by its thread unless the zone sets its own color, so all work on one thread looks the same. The `system: <name>` zone of an ECS system the project registered (`SystemOwner::PROJECT`) is drawn in `PROJECT_SYSTEM_ZONE_COLOR`, a blue, so the project's code stands out from the engine's and the extensions' work. Any call site can choose a color with `profile_scope!(color = 0xRRGGBB, "name {}", value)`. `DirectZone::open` sets it with `Span::emit_color` right after opening the zone, inside `pill_core`, and color `0` (`DEFAULT_ZONE_COLOR`) is never sent, so the viewer keeps its own choice. Query iteration (`query/iter.rs`), archetype changes and command application add their own zones.
+**Zone colors.** Tracy colors a zone by its thread unless the zone sets its own color, so all work on one thread looks the same. The `system: <name>` zone of a system the project registered (`SystemOwner::PROJECT`) is drawn in `PROJECT_SYSTEM_ZONE_COLOR`, a blue, so the project's code stands out from the engine's and the extensions' work. Any call site can choose a color with `profile_scope!(color = 0xRRGGBB, "name {}", value)`. `DirectZone::open` sets it with `Span::emit_color` right after opening the zone, inside `pill_core`, and color `0` (`DEFAULT_ZONE_COLOR`) is never sent, so the viewer keeps its own choice. Query iteration (`query/iter.rs`), archetype changes and command application add their own zones.
 
 **Plots.** `Engine::emit_frame_telemetry` sends one value per update to Tracy plots, including `entity_count`, `archetype_count`, `frame_time_us`, `memory_estimate_kb`, `component_types`, `resource_count`, `registered_systems`, `execution_batches` and `commands_executed`.
 
-**Parallel use.** After the ECS systems run, `emit_parallel_utilization_plots` turns the systems' durations, the update's wall time and the Rayon thread count into two plots:
+**Parallel use.** After the systems run, `emit_parallel_utilization_plots` turns the systems' durations, the update's wall time and the Rayon thread count into two plots:
 
-- `parallel_utilization_pct` - how much of the available thread time the ECS systems used.
-- `batch_packing_pct` - how evenly the ECS systems of each parallel batch share their work.
+- `parallel_utilization_pct` - how much of the available thread time the systems used.
+- `batch_packing_pct` - how evenly the systems of each parallel batch share their work.
 
 Plots, zone text, messages and thread names need full `profiling`. `profiling-minimal` records zones and frame marks only.
 
@@ -139,7 +139,7 @@ Tracy needs a plot name with a `'static` lifetime, but metric names are built at
 
 The renderer measures its passes with GPU timestamp queries and sends the results to a `GPU` timeline in Tracy.
 
-GPU profiling only runs when `PILL_GPU_PROFILE` is set, because the queries cost GPU time in every update. When it is set and the device supports `TIMESTAMP_QUERY` and `TIMESTAMP_QUERY_INSIDE_ENCODERS`, the renderer creates a `Profiler` (`pill_master_renderer/modules/runtime/gpu/src/profiler.rs`).
+GPU profiling only runs when `PILL_GPU_PROFILE` is set, because the queries cost GPU time in every update. When it is set and the device supports `TIMESTAMP_QUERY` and `TIMESTAMP_QUERY_INSIDE_ENCODERS`, the renderer creates a `Profiler` (`rendering/pill_renderer/modules/runtime/src/profiler.rs`).
 
 The profiler records each update's queries into one slot of an eight-slot ring, and reads a slot back only after the GPU has finished with it. No update waits for a readback. If a slot is still waiting when its turn comes again, that update records no queries rather than overwrite results that have not been read.
 
@@ -199,5 +199,5 @@ The `?` in `pill_development_host?/profiling` means the feature applies to the h
 - `modules/editor/pill_editor/Cargo.toml` - the editor's `profiling` and `profiling-fine` features.
 - `modules/editor/pill_editor/src/runner/frame.rs` - the `UI refresh` secondary frame, one per redraw.
 - `modules/editor/pill_editor/src/overlay.rs`, `modules/editor/pill_editor_core/src/boundary.rs` and the shell crate's `shell.rs` - the editor's four UI zones.
-- `modules/extensions/pill_master_renderer/modules/runtime/gpu/src/profiler.rs` - GPU queries, the readback ring and the `GPU` timeline.
+- `modules/extensions/rendering/pill_renderer/modules/runtime/src/profiler.rs` - GPU queries, the readback ring and the `GPU` timeline.
 - [Profiling (user guide)](../../user_guide/advanced/profiling.md) - how to profile a project.
