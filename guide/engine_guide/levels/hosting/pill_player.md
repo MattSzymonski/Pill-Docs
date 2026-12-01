@@ -38,7 +38,7 @@ Both modes run the project through the player. Development reaches it through th
 
 The reverse direction matters too. Everything a shipped project does not need stays out of this crate: there is no loader, no file watcher, no build runner, no .NET hosting and no window library in it. A shipping build never compiles the host, so none of that can appear in a shipped executable.
 
-> **Example:** you run the same project in development and then in a shipping build. Both call the same `Runtime::run_frame_with`, so the systems run in the same order, the same failures are reported the same way, and the same `N FPS | M entities` line is logged.
+> **Example:** you run the same project in development and then in a shipping build. Both call the same `Runtime::run_frame_with`, so the systems run in the same order, the same failures are reported the same way, and the same `Heartbeat` line is logged.
 
 ## What does the player own?
 
@@ -66,7 +66,7 @@ Around those two types, the crate holds:
 
 Identical failures are collapsed: one line, then at most one line per second carrying `suppressed=N`, so a broken system cannot flood the console at update rate.
 
-The frame statistics are logged here, not by a frontend, roughly every three seconds as `N FPS | M entities`. Every frontend relies on that one line; `frames_per_second()` exposes the same rate for a user interface that displays one.
+The frame statistics are logged here, not by a frontend, roughly every three seconds as `Heartbeat | fps=N.N entity_count=M`. Every frontend relies on that one line; `frames_per_second()` exposes the same rate for a user interface that displays one.
 
 > **Example:** a system panics every update. The first line names the system and its cause. For the next second the repeats are counted silently, then one line reports how many were suppressed. The project keeps running and drawing.
 

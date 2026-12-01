@@ -223,19 +223,19 @@ This only works if each line has the right label. If renderer code logs under
 `engine::engine`, the setting `engine::rendering: debug` does not show that
 line, and hiding it means hiding every other `engine::engine` line too.
 
-| target               | constant                   | use it for                                     |
-| -------------------- | -------------------------- | ---------------------------------------------- |
-| `engine::engine`     | `ENGINE`                   | starting, stopping, the frame line             |
-| `engine::hot_reload` | `HOT_RELOAD`               | builds, reloads, patches, file watchers        |
-| `engine::link`       | `LINK`                     | loading DLLs                                   |
-| `engine::ecs`        | `ECS`                      | world, components, systems, saving and loading |
-| `engine::system`     | `SYSTEM`                   | information about the machine                  |
-| `engine::rendering`  | `RENDERING`                | renderers, shaders, materials                  |
-| `engine::ui`         | `UI`                       | in-game UI, themes, fonts                      |
-| `engine::input`      | `INPUT`                    | keyboard, mouse, gamepads                      |
-| `engine::resources`  | `RESOURCES`                | assets, asset files, settings files            |
-| `engine::editor`     | `EDITOR`                   | the editor and its panels                      |
-| `engine::csharp`     | `CSHARP`                   | lines that come from C# code                   |
+| target               | constant     | use it for                                     |
+| -------------------- | ------------ | ---------------------------------------------- |
+| `engine::engine`     | `ENGINE`     | starting, stopping, the frame line             |
+| `engine::hot_reload` | `HOT_RELOAD` | builds, reloads, patches, file watchers        |
+| `engine::link`       | `LINK`       | loading DLLs                                   |
+| `engine::ecs`        | `ECS`        | world, components, systems, saving and loading |
+| `engine::system`     | `SYSTEM`     | information about the machine                  |
+| `engine::rendering`  | `RENDERING`  | renderers, shaders, materials                  |
+| `engine::ui`         | `UI`         | in-game UI, themes, fonts                      |
+| `engine::input`      | `INPUT`      | keyboard, mouse, gamepads                      |
+| `engine::resources`  | `RESOURCES`  | assets, asset files, settings files            |
+| `engine::editor`     | `EDITOR`     | the editor and its panels                      |
+| `engine::csharp`     | `CSHARP`     | lines that come from C# code                   |
 
 Rules:
 
@@ -427,12 +427,12 @@ lost.
           target: telemetry_target::EDITOR,
           layer = "user",
           error = %error_text,
-          "[editor] theme refused; the other layers are used"
+          "theme refused; the other layers are used"
       );
   }
 
   // Bad: this runs on every check, so one broken file printed this 114 times.
-  warn!(target: telemetry_target::ENGINE, "[editor] theme refused layer=user: {error}");
+  warn!(target: telemetry_target::ENGINE, "theme refused layer=user: {error}");
   ```
 
   In the console:

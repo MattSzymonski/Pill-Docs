@@ -44,7 +44,7 @@ Five steps, in this order, and the order is the design.
 
 It runs one update after another until the process is killed.
 
-There is no window, so there is no input, no resize and no redraw request - the loop simply calls `run_frame` again. The frame statistics (`123 FPS | 4567 entities`) are logged by the runtime itself every few seconds, not by the frontend. A headless driver's update cannot fail, so this loop has no way out on its own.
+There is no window, so there is no input, no resize and no redraw request - the loop simply calls `run_frame` again. The frame statistics (`Heartbeat | fps=123.4 entity_count=4567`) are logged by the runtime itself every few seconds, not by the frontend. A headless driver's update cannot fail, so this loop has no way out on its own.
 
 ## How does a windowed run start?
 

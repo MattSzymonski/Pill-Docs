@@ -89,7 +89,7 @@ cannot affect it and skips it.
 3. Runs the hot-reload benchmark, three iterations.
 4. Uploads every `.log` the run wrote, so a later run still has this one's output to compare against.
 
-The runner needs Rust stable, Python 3 and the .NET 8 SDK. The daily schedule is commented out; the workflow
+The runner needs Rust stable, Python 3 and the .NET 10 SDK. The daily schedule is commented out; the workflow
 runs from the Actions tab through `workflow_dispatch`.
 
 ## How do I run the gate myself?
