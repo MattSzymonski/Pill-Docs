@@ -33,7 +33,7 @@ A component gizmo is display only: you cannot click it. What you click in the ed
 | ----------------------- | ------------------------------------------------- | ------------------------------------------------------ |
 | Who draws it            | any component, through `#[component(gizmo = ...)]` | only the editor executable (`pill_editor`)             |
 | What it is for          | showing a component's shape                       | something you click and drag                           |
-| Clickable               | no                                                | yes, through the renderer's pick buffer                |
+| Clickable               | no                                                | yes, through the editor's CPU handle test              |
 | Examples                | the spline's curve, the collider's wireframe      | the transform gizmo, a tool's points and faces         |
 | Drawn in                | every development-mode run                        | the editor's Scene views                               |
 
@@ -45,7 +45,7 @@ A gizmo is drawing that helps a developer see a component, but is not part of th
 
 A **component gizmo** is declared on the component type and drawn by the engine. It reads the component and draws lines; it cannot change the world, and it cannot be picked.
 
-A **gizmo handle** is a line, triangle or point that carries a handle id. The renderer draws it like any other line, and it also writes the handle id into its pick buffer, so a click on it is answered with that id. Only the editor executable draws handles: the transform gizmo's arrows and rings, and the points a tool reports. A tool's handles are described in [Extending the editor inside the engine](../editor/extending_editor.md).
+A **gizmo handle** is a line, triangle or point that carries a handle id. The renderer draws it like any other line, and the editor's CPU hit test reads that id, so a click on it is answered with it. Only the editor executable draws handles: the transform gizmo's arrows and rings, and the points a tool reports. A tool's handles are described in [Extending the editor inside the engine](../editor/extending_editor.md).
 
 > **Example:** with the Spline tool active, the editor shows two layers at the same places. The crosses at the control points come from the spline's component gizmo and do nothing when clicked. The round handles drawn over them come from the Spline tool, and dragging one moves the point. On the next update, the component gizmo draws the curve from the moved point.
 
@@ -156,11 +156,11 @@ In a headless development run, nothing calls `collect_frame`, and that call is t
 
 ## Can I click a gizmo?
 
-No. A component gizmo's lines go through `DebugDraw::line` and end up in `DebugFrame.lines`, which the renderer draws and never writes into its pick buffer.
+No. A component gizmo's lines go through `DebugDraw::line` and end up in `DebugFrame.lines`, which the renderer only draws; nothing reads an id from them.
 
-Clickable drawing goes through `DebugDraw::gizmo_line`, `gizmo_triangle` and `gizmo_point`, which carry a handle id. The renderer draws those into `DebugFrame.gizmo_lines`, `gizmo_triangles` and `gizmo_points`, and also into the pick buffer as `PICK_HANDLE_BIT | handle`. Only the editor executable draws them.
+Clickable drawing goes through `DebugDraw::gizmo_line`, `gizmo_triangle` and `gizmo_point`, which carry a handle id. The renderer draws those into `DebugFrame.gizmo_lines`, `gizmo_triangles` and `gizmo_points`, and the editor's CPU hit test reads the handle id from the same geometry, so the drawn handle and the grabbed handle are one. Only the editor executable draws them.
 
-> **Example:** you press on a spline point with the Spline tool active. The editor sends a pick request for that pixel. One or two updates later the answer comes back with the handle bit set. The editor maps the handle id back to "entity, control point 2", selects that element, and puts the transform gizmo on it. Dragging calls the tool, which writes the new position into the `Spline` component as one undo step. The component gizmo never knows it was involved: on the next update it draws the curve from the new data.
+> **Example:** you press on a spline point with the Spline tool active. The editor's CPU handle test answers at once with the handle under the pixel, maps it back to "entity, control point 2", selects that element, and puts the transform gizmo on it. Dragging calls the tool, which writes the new position into the `Spline` component as one undo step. The component gizmo never knows it was involved: on the next update it draws the curve from the new data.
 
 ## What happens on a hot reload?
 

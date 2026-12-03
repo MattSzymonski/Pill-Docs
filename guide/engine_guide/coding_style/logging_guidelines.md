@@ -291,8 +291,7 @@ target is for filtering. The tag is only for the eye.
   | `[analytics]`   | timing reports for reloads and patches               |
   | `[project]`     | a game project's own lines (see section 10)          |
   | `[hot]`         | the line that reports a function patch going live    |
-  | `[pick test]`   | the standalone test frontend's picking probe         |
-  | `[second view]` | the standalone test frontend's second-window probe   |
+    | `[second view]` | the standalone test frontend's second-window probe   |
 
   An extension example's own lines use its folder name as the tag
   (`[stacked_boxes] ready`), because the example suite waits for

@@ -95,7 +95,7 @@ Every example comes in Rust and in C#, in `examples/` of the repository:
 | `cube`           | a spinning cube with its mesh and material as files - start here |
 | `cube_no_editor` | the same cube from one OBJ file, with the material built in code |
 | `headless`       | an ECS-only simulation: no window, no renderer, no assets        |
-| `pills`          | a curl noise field of two hundred thousand pills                 |
+| `pills`          | a curl noise field of one hundred thousand pills                 |
 | `pills_awakens`  | the same pills, among ancient pillars                            |
 
 ## Join the community

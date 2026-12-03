@@ -101,7 +101,7 @@ The renderer calls the picture it draws for one update a **frame**, and `RenderF
 | `surface_views`   | The camera each window draws through                                    |
 | `seconds`, `delta_seconds`, `sequence` | The clock, so shaders can animate                  |
 | `debug`, `outlines`, `grid_cell_size` | Debug lines, selection outlines and the editor's grid (Stage 8) |
-| `pick_requests`, `preview_requests` | Questions the editor asked the GPU (Stage 8)           |
+| `snapshot_requests` | Off-screen renders the editor asked the GPU for (Stage 8)             |
 | `ui`              | The project's own UI, as draw lists                                     |
 
 > **Example:** a world with one camera and 1,000 cubes produces a frame with 1,000 `instances`, one entry in `surface_views` (the main window), and the pass list of the default pipeline. Next update, the cubes have moved, so the `rendering` ECS system clears `instances` and fills it again with the new transforms.
@@ -531,11 +531,11 @@ The UI comes last. A project that draws its own egui UI publishes draw lists int
 
 ### How does picking work?
 
-**Picking** answers "which entity is at this pixel?". The editor writes a request into `PickRequests`. When it draws the next frame, the renderer draws the requested surface's entities into a hidden pick buffer, each as its own id, and asks the GPU to copy the pixel back.
+**Picking** answers "which entity is at this pixel?". The editor writes a request into `PickRequests`, and `pill_rendering_core_editor` turns it into a **snapshot**: the frame's instances, the surface's camera, and a projection cropped to that one pixel. The renderer draws the instances into a small instance-id target and copies one texel back.
 
-The answer arrives **a few updates later**, when the GPU has finished. The frame that asked never waits for it. The frontend moves the answer into `PickResults`, where the editor reads it. A pick on a surface that was not drawn is answered at once, with no hit.
+The answer arrives **a few updates later**, when the GPU has finished. The frame that asked never waits for it. The frontend moves the answer into `SnapshotResults`, the editor crate maps an id back to the entity it sent, and writes a `PickResults` answer. The renderer knows nothing about entities or gizmo handles; the CPU handle test answers a handle press before a pick is ever asked.
 
-**Previews** work the same way: the editor asks for a small off-screen render of an asset (a mesh or material thumbnail), the renderer draws at most one per update, and the image comes back a few updates later.
+**Previews** use the same snapshot: the editor crate asks for a texture file, or for a scene drawn through a preview camera, and the renderer answers with colours a few updates later. The renderer draws at most one colour snapshot per update, and every pick snapshot at once, so a pick never waits behind a preview.
 
 ---
 

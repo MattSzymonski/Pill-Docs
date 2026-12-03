@@ -167,7 +167,7 @@ These extra entries are temporary. When the old registration is retired (`retire
 
 > **Example:** you add `shield` to an ordinary `Health` component. Generation 1 registered `Health` as id A; generation 2 registers it as id B. During the swap, the factory for A still holds generation 1's function table, and the factory for B holds generation 2's. Migration reads each old `Health` through A's table, writes a new `Health` under B, and destroys the old value with generation 1's `drop_range`. Then A's registration is retired.
 
-The pass only fixes pointers the engine knows about. That is why old DLLs are still kept for a while afterwards; see [Why does the host keep old DLLs loaded?](#why-does-the-host-keep-old-dlls-loaded)
+The pass only fixes pointers the engine knows about. That is why old DLLs are kept for the rest of the run; see [Why does the host keep old DLLs loaded?](#why-does-the-host-keep-old-dlls-loaded)
 
 ## What happens when you save a source code file?
 
@@ -177,7 +177,7 @@ The pass only fixes pointers the engine knows about. That is why old DLLs are st
 4. **The module is built.** Cargo runs in the engine's workspace. The built DLL is copied into a private hot-load folder so the loaded generation is never the file cargo writes.
 5. **The new DLL is loaded and checked.** It is copied to a path only this generation uses, loaded from there, and (for an extension) asked which ABI version it was compiled against. A mismatch stops the reload before the module is handed anything.
 6. **Engine state is moved over.** Only now does the host touch the running project: it removes this module's ECS systems, runs the new generation's registration, converts changed component layouts, and points stored function tables at the new DLL.
-7. **The old DLL is retired.** It stays loaded for a while, because pointers into it may still exist. See [Why does the host keep old DLLs loaded?](#why-does-the-host-keep-old-dlls-loaded).
+7. **The old DLL is retired.** It stays loaded for the rest of the run, because pointers into it may still exist. See [Why does the host keep old DLLs loaded?](#why-does-the-host-keep-old-dlls-loaded).
 
 > **Example:** you change an ECS system in `examples/local/project_rs` and save.
 >
@@ -316,25 +316,44 @@ There are two groups.
 - a hot patch redirect that still points at the old code,
 - an asset column of a type that no generation declares again, which keeps its old function table.
 
-> **Example:** generation 1 inserts a resource `Greeting { text: &'static str }` holding `"hello"`. The bytes of `"hello"` are inside generation 1's DLL, and the resource only stores their address. Two reloads later, generation 1 is released. The re-pointing pass did replace the resource's destructor, but it never saw the address inside the value. The next read of `Greeting.text` reads freed memory.
+> **Example:** generation 1 inserts a resource `Greeting { text: &'static str }` holding `"hello"`. The bytes of `"hello"` are inside generation 1's DLL, and the resource only stores their address. Two reloads later generation 1 is retired, and the bytes it points at belong to code the world no longer runs. The re-pointing pass did replace the resource's destructor, but it never saw the address inside the value.
 
-So keeping old DLLs is a **safety margin, not a guarantee**. A pointer that lives longer than the graveyard keeps its DLL still dangles. The safe pattern is to store owned data (`String` instead of `&'static str`) in anything that outlives a reload.
+So keeping every DLL is a **safety margin, not a guarantee**. It removes the crash, not the staleness: a value that still points at the previous generation's code keeps calling that code, with whatever the new generation wrote into the bytes it reads. The safe pattern is to store owned data (`String` instead of `&'static str`) in anything that outlives a reload.
 
-### How does the graveyard decide when to release a DLL?
+### Does the host ever release a module DLL?
 
-A retired DLL goes into a per-module list called the **graveyard**. The default limit is two retired generations per module (`MAX_GRAVEYARD_GENERATIONS`). When a third would be added, the host releases the oldest one: the operating system unloads it, and the host deletes its private copy on disk.
+No. A retired DLL goes into a per-module list called the **graveyard** and stays
+mapped for the rest of the process, and the generation that is still current at
+quit stays mapped too:
 
-Before it releases anything, the host asks the world whether any storage column still has no registration behind it (`columns_without_factory`). Such a column still calls code from whichever generation created it, possibly the oldest one. If the count is not zero, the release is postponed and a warning is logged.
+- **No reload releases anything.** An earlier design kept two retired
+  generations and then released the oldest one. Two crashes ended it: a project
+  image released on the third reload faulted inside `VCRUNTIME140.dll` on the
+  next one, and another run faulted inside the released image itself
+  (`native.dll_unloaded`) while the project's own `ball_physics` system was
+  running.
+- **No shutdown releases anything either.** The host used to unload every image
+  as it quit, on the reasoning that the process was ending. It is not the engine
+  alone that holds addresses into a module: the graphics library, the driver and
+  the logging registry keep state that points into the DLL that created it, and
+  they release that state while the process exits. Freeing the image first makes
+  those into a call into freed memory. The editor crashed exactly that way on
+  its quit (`pill_renderer.dll_unloaded`, `0xC0000005` at one fixed offset,
+  after every module had already been reported released).
 
-The count is normally zero at this point, because step 8 of the same swap has just freed those columns. The check is a safety net for a column that step 8 could not free. It counts such columns anywhere in the world, not only this module's, so it errs on the side of keeping a DLL.
+The memory is reclaimed by the operating system when the process ends, so the
+only cost is memory in a session that is still running.
 
-### How large is the leak when a release keeps being postponed?
+| Module             | DLLs kept                | Why                                                        |
+| ------------------ | ------------------------ | ---------------------------------------------------------- |
+| Project            | every generation         | pointers into any of them may survive any later reload      |
+| Extension          | every generation         | same rule, tracked separately per module                    |
+| The current one    | until the process ends   | the same pointers survive the quit, including the driver's  |
 
-One whole DLL per reload of that module, for as long as the host keeps running.
+### How much memory does that cost?
 
-A postponed release is tolerated once or twice. After three postponed releases in a row for the same module (`MAX_DEFERRED_EVICTIONS`), the host logs an error instead of a warning, because at that point nothing is freeing the columns, and every further reload adds one more DLL that can never be released.
-
-The size of one leaked DLL is roughly the size of its file, because the operating system maps the file into the host's memory (Windows and Linux both do this):
+One whole DLL per reload of that module. Roughly the size of the file, because
+the operating system maps the file into the host's memory:
 
 | Module (example)               | Approximate size of one generation |
 | ------------------------------ | ---------------------------------- |
@@ -342,17 +361,17 @@ The size of one leaked DLL is roughly the size of its file, because the operatin
 | the renderer module, debug     | about 20 MB                        |
 | the renderer module, optimized | about 11 MB                        |
 
-Windows and Linux read pages of a mapped DLL into physical memory only when they are used, so the physical memory cost is usually lower than the file size. The address space, the DLL's own static data and its private copy on disk are kept in full. Over a long session this adds up: fifty reloads of a 20 MB module keep up to 1 GB of DLLs mapped.
+Windows and Linux read pages of a mapped DLL into physical memory only when they
+are used, so the physical memory cost is usually lower than the file size. The
+address space, the DLL's own static data and its private copy on disk are kept in
+full. Over a long session this adds up: fifty reloads of a 20 MB module keep up
+to 1 GB of DLLs mapped - which is why a development host is restarted now and
+then rather than kept running for days.
 
-### Why does the renderer keep every old DLL?
-
-The renderer module is the one deliberate exception: its retired DLLs are never released. The graphics library, the driver and the logging registry all keep state that points into the DLL that created it, and releasing one hangs the update loop. One extra mapped DLL per renderer reload, the leak described above, is the price.
-
-| Module             | Retired DLLs kept | Why                                                        |
-| ------------------ | ----------------- | ---------------------------------------------------------- |
-| Project            | 2                 | the default; the previous generation must survive the swap |
-| Extension          | 2                 | same default, tracked separately per module                |
-| Renderer extension | all               | releasing any of its DLLs hangs the update loop            |
+The private copies on disk do not accumulate forever: the copy a module is
+loaded from cannot be deleted while it is mapped, so each start of a host
+removes the staging folder of a process that is gone, after an hour in which
+nothing wrote to it.
 
 ## What is a storage column, and why does it need a function table?
 

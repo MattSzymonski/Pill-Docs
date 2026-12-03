@@ -1,0 +1,538 @@
+# Every page of this guide and the engine paths it describes.
+#
+# `covers` is what `git log` can prove: engine-repository paths (a
+# folder covers everything under it). `verified_at` is the pair of
+# commits the page was checked against - `<engine>@<guide>` - or null
+# while it has never been checked.
+#
+# The engine checks this file: `devops/guide/check_guide.py --drift`
+# names the pages whose covered paths changed since their stamp. Pages
+# with no covers are the prose-only ones, which only a read can check.
+version: 1
+pages:
+  engine_guide/coding_style/free_functions_and_modules.md:
+    covers: []
+    verified_at: null
+  engine_guide/coding_style/hlsl_shader_formatting_guidelines.md:
+    covers: []
+    verified_at: null
+  engine_guide/coding_style/logging_guidelines.md:
+    covers:
+      - devops
+      - devops/core
+      - devops/core/editor_log_tokens.py
+      - devops/tests/test_coding_standards.py
+      - examples
+      - modules
+      - modules/engine/pill_core/src/telemetry.rs
+    verified_at: null
+  engine_guide/concepts/assets.md:
+    covers:
+      - examples/cube/cube_rust/res/models/cube.obj.meta
+      - modules/assets/pill_assets
+      - modules/assets/pill_assets/src/asset_move.rs
+      - modules/editor/pill_editor_core/src/editor_state/apply/asset.rs
+      - modules/engine/pill_engine_core/src
+      - modules/extensions/pill_master_renderer/modules/runtime/data/src/assets
+      - modules/hosting/pill_development_host/src/watchers/asset.rs
+    verified_at: null
+  engine_guide/concepts/commands.md:
+    covers:
+      - modules/csharp/pill_csharp_bridge/src/backend.rs
+      - modules/csharp/pill_csharp_bridge/src/commands.rs
+      - modules/editor/pill_editor_core/src/editor_state/apply/world.rs
+      - modules/engine/pill_engine_core/src/commands.rs
+      - modules/engine/pill_engine_core/src/engine.rs
+      - modules/engine/pill_engine_core/src/error.rs
+      - modules/engine/pill_engine_core/src/scene.rs
+      - modules/engine/pill_engine_core/src/scheduler.rs
+      - modules/engine/pill_engine_core/src/scripting.rs
+      - modules/engine/pill_engine_core/src/system.rs
+      - modules/engine/pill_engine_core/src/world/components.rs
+      - modules/engine/pill_engine_core/src/world/mod.rs
+    verified_at: null
+  engine_guide/concepts/components.md:
+    covers:
+      - modules/engine
+    verified_at: null
+  engine_guide/concepts/entities.md:
+    covers:
+      - modules/engine/pill_engine_core/src
+    verified_at: null
+  engine_guide/concepts/resources.md:
+    covers:
+      - modules/engine/pill_engine/src/declarations.rs
+      - modules/engine/pill_engine_core/src
+      - modules/hosting/pill_development_host/src/layout_record.rs
+      - modules/hosting/pill_development_host/src/reload.rs
+      - modules/hosting/pill_development_host/src/runtime.rs
+    verified_at: null
+  engine_guide/concepts/script_components.md:
+    covers:
+      - devops/tests/editor_steps_play_mode.py
+      - devops/tests/projects/scene/src/lib.rs
+      - devops/tests/test_editor_egui.py
+      - modules/engine/pill_engine/src/component_registry.rs
+      - modules/engine/pill_engine/src/declarations.rs
+      - modules/engine/pill_engine/tests/scripts.rs
+      - modules/engine/pill_engine_core/src
+      - modules/engine/pill_engine_macros/src/lib.rs
+    verified_at: null
+  engine_guide/concepts/systems.md:
+    covers:
+      - modules/engine/pill_core/src
+      - modules/engine/pill_engine/src/declarations.rs
+      - modules/engine/pill_engine_core/src
+      - modules/hosting/pill_development_host/src/reload.rs
+      - modules/hosting/pill_player/src/runtime.rs
+    verified_at: null
+  engine_guide/devops/automated_tests.md:
+    covers:
+      - .github/workflows/ci.yml
+      - .github/workflows/nightly.yml
+      - devops/ci_cd/check_relevant.py
+      - devops/ci_cd/verify.py
+      - devops/core
+      - devops/core/log_layout.py
+      - devops/core/projects.py
+      - devops/tests
+      - devops/tests/README.md
+      - devops/tests/projects
+      - examples
+      - modules
+      - modules/csharp/pill_csharp_runtime/tests
+      - modules/engine/pill_core/src/telemetry.rs
+    verified_at: null
+  engine_guide/devops/ci-pipeline.md:
+    covers:
+      - devops/tests/Dockerfile
+      - examples/city
+      - examples/cube
+      - examples/floating_pills
+      - examples/italian_brainrot
+      - examples/net_minimal/client
+      - examples/net_minimal/server
+      - examples/pill_tunel
+    verified_at: null
+  engine_guide/devops/documentation.md:
+    covers: []
+    verified_at: null
+  engine_guide/editor/editor.md:
+    covers:
+      - devops/ci_cd/check_relevant.py
+      - devops/tests/test_editor_egui.py
+      - modules
+      - modules/editor/pill_editor
+      - modules/editor/pill_editor_core
+      - modules/editor/pill_editor_shell
+      - modules/editor/pill_web_editor
+    verified_at: null
+  engine_guide/editor/editor_implementation.md:
+    covers:
+      - devops/tests/test_editor_egui.py
+      - modules/editor
+      - modules/editor/pill_editor/src/overlay.rs
+      - modules/editor/pill_editor/src/runner/editor_window.rs
+      - modules/editor/pill_editor/src/runner/frame.rs
+      - modules/editor/pill_editor/src/runner/mod.rs
+      - modules/editor/pill_editor/src/runner/scripted_channel.rs
+      - modules/editor/pill_editor/src/runner/transform_gizmo.rs
+      - modules/editor/pill_editor_core/src/boundary.rs
+      - modules/editor/pill_editor_core/src/camera.rs
+      - modules/editor/pill_editor_core/src/drain.rs
+      - modules/editor/pill_editor_core/src/editor_state
+      - modules/editor/pill_editor_core/src/layout
+      - modules/editor/pill_editor_core/src/panels.rs
+      - modules/editor/pill_editor_core/src/scene_workflow.rs
+      - modules/editor/pill_editor_shell
+      - modules/editor/pill_editor_shell/src/shell
+      - modules/engine/pill_engine_core/src/world/reflection.rs
+    verified_at: null
+  engine_guide/editor/editor_ui.md:
+    covers:
+      - devops/tests/projects
+      - devops/tests/test_coding_standards.py
+      - modules/editor/generated/host_module_pill_editor_shell
+      - modules/editor/pill_editor/src/overlay.rs
+      - modules/editor/pill_editor/src/runner/assets_pipeline.rs
+      - modules/editor/pill_editor/src/runner/frame.rs
+      - modules/editor/pill_editor/src/runner/mod.rs
+      - modules/editor/pill_editor/src/runner/windows.rs
+      - modules/editor/pill_editor_core/src/boundary.rs
+      - modules/editor/pill_editor_core/src/cadence.rs
+      - modules/editor/pill_editor_core/src/commands.rs
+      - modules/editor/pill_editor_core/src/input.rs
+      - modules/editor/pill_editor_core/src/layout
+      - modules/editor/pill_editor_core/src/menubar.rs
+      - modules/editor/pill_editor_core/src/requests.rs
+      - modules/editor/pill_editor_core/src/session.rs
+      - modules/editor/pill_editor_core/src/style.rs
+      - modules/editor/pill_editor_shell
+      - modules/editor/pill_editor_shell/build.rs
+      - modules/editor/pill_editor_shell/src/pill_editor_shell.rs
+      - modules/editor/pill_editor_shell/src/shell.rs
+      - modules/editor/pill_editor_shell/src/shell/chrome.rs
+      - modules/editor/pill_editor_shell/src/shell/claim.rs
+      - modules/editor/pill_editor_shell/src/shell/prelude.rs
+      - modules/editor/pill_editor_shell/src/shell/settle.rs
+      - modules/editor/pill_editor_shell/src/shell/views.rs
+      - modules/editor/pill_web_editor/src/lib.rs
+    verified_at: null
+  engine_guide/editor/extending_editor.md:
+    covers:
+      - devops/tests/projects/editor_api/editor_api_editor
+      - devops/tools/generate_shipping_bundle.py
+      - modules
+      - modules/editor
+      - modules/editor/generated
+      - modules/editor/pill_editor/src/runner/frame.rs
+      - modules/editor/pill_editor/src/runner/mod.rs
+      - modules/editor/pill_editor_core/src/hooks
+      - modules/editor/pill_editor_core/src/panels.rs
+      - modules/editor/pill_editor_core/src/tools.rs
+      - modules/editor/pill_editor_shell
+      - modules/engine/pill_engine_core/src/engine.rs
+      - modules/extensions/pill_test/modules/editor
+      - modules/hosting/pill_development_host/src/config.rs
+      - modules/hosting/pill_development_host/src/extension.rs
+      - modules/hosting/pill_development_host/src/runtime.rs
+    verified_at: null
+  engine_guide/levels/architecture.md:
+    covers:
+      - modules
+      - modules/editor
+      - modules/engine
+      - modules/engine/pill_engine_core/src/engine.rs
+      - modules/extensions
+      - modules/frontends
+      - modules/hosting
+      - modules/rendering
+    verified_at: null
+  engine_guide/levels/ecs.md:
+    covers: []
+    verified_at: null
+  engine_guide/levels/engine.md:
+    covers:
+      - devops/tests/test_engine_layout.py
+      - modules/engine
+    verified_at: null
+  engine_guide/levels/extensions.md:
+    covers:
+      - devops/tests/test_extension_examples.py
+      - modules
+      - modules/Cargo.toml
+      - modules/editor
+      - modules/extensions
+      - modules/extensions/pill_master_renderer/modules/runtime/data/generated
+      - modules/extensions/pill_physics
+      - modules/extensions/pill_spline
+      - modules/hosting/pill_development_host/src/config.rs
+      - modules/hosting/pill_development_host/src/extension.rs
+    verified_at: null
+  engine_guide/levels/frontends/frontends.md:
+    covers:
+      - modules/editor/pill_editor
+      - modules/frontends/pill_input
+      - modules/frontends/pill_standalone/src/headless_standalone.rs
+      - modules/frontends/pill_standalone/src/main.rs
+      - modules/frontends/pill_standalone/src/posture.rs
+      - modules/frontends/pill_web/src/lib.rs
+      - modules/hosting/pill_player/src/runtime.rs
+    verified_at: null
+  engine_guide/levels/frontends/pill_standalone.md:
+    covers:
+      - devops/ci_cd/build_shipping.py
+      - modules/frontends/pill_standalone
+      - modules/frontends/pill_standalone/Cargo.toml
+      - modules/frontends/pill_standalone/build.rs
+    verified_at: null
+  engine_guide/levels/frontends/pill_web.md:
+    covers:
+      - devops/tests/test_web_smoke.py
+      - devops/tools/build_web.py
+      - devops/tools/generate_shipping_bundle.py
+      - devops/tools/web/index.html
+      - modules/frontends/pill_web
+    verified_at: null
+  engine_guide/levels/hosting/hosting.md:
+    covers:
+      - modules/hosting/pill_development_host/src/config.rs
+      - modules/hosting/pill_development_host/src/hot_patch
+      - modules/hosting/pill_development_host/src/reload.rs
+      - modules/hosting/pill_development_host/src/runtime.rs
+      - modules/hosting/pill_hot_scan
+      - modules/hosting/pill_player/src/lib.rs
+      - modules/hosting/pill_player/src/runtime.rs
+      - modules/hosting/pill_player/src/static_project.rs
+    verified_at: null
+  engine_guide/levels/hosting/hosting_advanced.md:
+    covers:
+      - devops/tests/test_shipping_smoke.py
+      - devops/tools/generate_shipping_bundle.py
+    verified_at: null
+  engine_guide/levels/hosting/hot_function_patching.md:
+    covers:
+      - devops/tests/test_hot_patch_coverage.py
+      - devops/tests/test_patch_bookkeeping.py
+      - modules/engine/pill_engine_core/src/hot_patch.rs
+      - modules/engine/pill_engine_macros/src/lib.rs
+      - modules/hosting/pill_development_host/src
+      - modules/hosting/pill_development_host/src/hot_patch
+      - modules/hosting/pill_hot_scan
+    verified_at: null
+  engine_guide/levels/hosting/hot_reloading.md:
+    covers: []
+    verified_at: null
+  engine_guide/levels/hosting/modules_linking_in_pill.md:
+    covers:
+      - devops/ci_cd/build_shipping.py
+      - modules/.cargo/config.toml
+    verified_at: null
+  engine_guide/levels/hosting/pill_player.md:
+    covers:
+      - modules/hosting/pill_player
+      - modules/hosting/pill_player/Cargo.toml
+      - modules/hosting/pill_player/src
+    verified_at: null
+  engine_guide/levels/modules.md:
+    covers:
+      - modules/engine/pill_engine
+      - modules/extensions
+      - modules/extensions/pill_physics
+      - modules/extensions/pill_spline
+      - modules/hosting/pill_development_host/src/extension.rs
+      - modules/hosting/pill_development_host/src/native_library.rs
+      - modules/hosting/pill_development_host/src/reload.rs
+    verified_at: null
+  engine_guide/levels/other/linking_technical.md:
+    covers: []
+    verified_at: null
+  engine_guide/levels/rendering.md:
+    covers:
+      - modules
+      - modules/extensions/pill_master_renderer/modules/runtime/data/src
+      - modules/extensions/pill_master_renderer/modules/runtime/gpu/src/frame.rs
+      - modules/hosting/pill_development_host/src/renderer_module.rs
+      - modules/hosting/pill_player/src/rendering.rs
+      - modules/rendering/pill_renderer_api/src/api.rs
+      - modules/rendering/pill_renderer_api/src/frame.rs
+      - modules/rendering/pill_renderer_api/src/picking.rs
+      - modules/rendering/pill_renderer_api/src/surface.rs
+      - modules/rendering/pill_ui_frame
+    verified_at: null
+  engine_guide/levels/user_interface.md:
+    covers:
+      - modules/editor/pill_editor/src/overlay.rs
+      - modules/editor/pill_editor_core/src
+      - modules/editor/pill_editor_shell/src/shell
+      - modules/extensions/pill_master_renderer/modules/runtime/gpu/src/frame.rs
+      - modules/extensions/pill_master_renderer/modules/runtime/gpu/src/ui/renderer.rs
+      - modules/rendering/pill_ui_frame/src
+      - modules/ui/pill_project_ui/src/convert.rs
+      - modules/ui/pill_project_ui/src/input.rs
+      - modules/ui/pill_project_ui/src/lib.rs
+      - modules/ui/pill_project_ui/src/textures.rs
+      - modules/ui/pill_ui_kit/src
+      - modules/ui/pill_ui_theme/src
+    verified_at: null
+  engine_guide/other/build_configurations.md:
+    covers:
+      - devops/ci_cd/build_shipping.py
+      - devops/tests/test_shipping_smoke.py
+      - devops/tools/build_web.py
+      - devops/tools/generate_shipping_bundle.py
+      - modules/.cargo/config.toml
+      - modules/Cargo.toml
+      - modules/build_support/stage_std_dylib.rs
+      - modules/frontends/pill_standalone/Cargo.toml
+      - modules/frontends/pill_standalone/build.rs
+      - modules/frontends/pill_standalone/src/main.rs
+      - modules/hosting/pill_development_host/src/build_runner.rs
+      - modules/hosting/pill_development_host/src/config.rs
+    verified_at: null
+  engine_guide/other/containers_across_pill.md:
+    covers:
+      - modules
+    verified_at: null
+  engine_guide/other/dynamic_data.md:
+    covers: []
+    verified_at: null
+  engine_guide/other/environment_variables.md:
+    covers:
+      - devops/ci_cd/build_shipping.py
+      - modules/csharp/pill_csharp_bridge/src/csharp_runtime.rs
+      - modules/csharp/pill_csharp_runtime/src/LoaderInterop.cs
+      - modules/editor/pill_editor/src
+      - modules/editor/pill_editor_core/src
+      - modules/engine/pill_engine_core/src/config.rs
+      - modules/extensions/pill_master_renderer/modules/runtime/gpu/src/surface.rs
+      - modules/frontends/pill_standalone/src/windowed_standalone.rs
+      - modules/hosting/pill_development_host/src/config.rs
+      - modules/hosting/pill_development_host/src/watchers/shared.rs
+    verified_at: null
+  engine_guide/other/gizmos_rendering.md:
+    covers:
+      - modules/editor/pill_editor/src/runner/scripted_channel.rs
+      - modules/engine/pill_engine/src/component_registry.rs
+      - modules/engine/pill_engine_core/src/services/debug_draw.rs
+      - modules/engine/pill_engine_core/src/services/gizmos.rs
+      - modules/engine/pill_engine_macros/src/lib.rs
+      - modules/extensions/pill_master_renderer/modules/runtime/gpu/src/frame.rs
+      - modules/extensions/pill_master_renderer/modules/runtime/gpu/src/overlay/mod.rs
+      - modules/hosting/pill_development_host/src/runtime.rs
+      - modules/hosting/pill_player/src/runtime.rs
+    verified_at: null
+  engine_guide/other/profiling.md:
+    covers:
+      - examples/cube_esp32
+      - modules/editor/pill_editor/Cargo.toml
+      - modules/editor/pill_editor/src/overlay.rs
+      - modules/editor/pill_editor/src/runner/frame.rs
+      - modules/editor/pill_editor_core/src/boundary.rs
+      - modules/engine/pill_core/src/metrics.rs
+      - modules/engine/pill_core/src/profiling.rs
+      - modules/engine/pill_core/src/telemetry.rs
+      - modules/engine/pill_engine_core/src/config.rs
+      - modules/engine/pill_engine_core/src/engine.rs
+      - modules/engine/pill_engine_core/src/frame_breakdown.rs
+      - modules/engine/pill_engine_core/src/lib.rs
+      - modules/extensions/pill_master_renderer/modules/runtime/gpu/src/profiler.rs
+      - modules/hosting/pill_player/src/runtime.rs
+      - modules/hosting/pill_player/src/telemetry.rs
+    verified_at: null
+  engine_guide/rendering/rendering.md:
+    covers:
+      - modules
+      - modules/assets/pill_assets/src/shader_tree.rs
+      - modules/extensions/pill_master_renderer/modules/runtime/data
+      - modules/extensions/pill_master_renderer/modules/runtime/gpu
+      - modules/hosting/pill_development_host/src/renderer_module.rs
+      - modules/hosting/pill_development_host/src/watchers/shader.rs
+      - modules/hosting/pill_player/src/rendering.rs
+      - modules/rendering/pill_renderer_api/src/api.rs
+      - modules/rendering/pill_renderer_api/src/frame.rs
+      - modules/rendering/pill_renderer_api/src/picking.rs
+      - modules/rendering/pill_renderer_api/src/surface.rs
+      - modules/rendering/pill_ui_frame/src
+    verified_at: null
+  other/brand-identity.md:
+    covers: []
+    verified_at: null
+  other/contributing/code-of-conduct.md:
+    covers: []
+    verified_at: null
+  other/contributing/coding-standards.md:
+    covers: []
+    verified_at: null
+  other/contributing/getting-started.md:
+    covers:
+      - devops
+      - modules/engine/pill_core/src/telemetry.rs
+    verified_at: null
+  other/contributing/repository-standards.md:
+    covers:
+      - .github/workflows
+      - modules/extensions
+      - modules/extensions/rendering
+    verified_at: null
+  other/guide_writing_guidelines.md:
+    covers:
+      - devops/ci_cd/build_shipping.py
+      - devops/tests/projects
+      - modules
+      - modules/.cargo/config.toml
+    verified_at: null
+  other/partner-license.md:
+    covers: []
+    verified_at: null
+  user_guide/advanced/build_configurations.md:
+    covers:
+      - devops/ci_cd/build_shipping.py
+      - devops/tools/build_web.py
+      - modules
+      - modules/Cargo.toml
+      - modules/frontends/pill_standalone/Cargo.toml
+    verified_at: null
+  user_guide/advanced/profiling.md:
+    covers:
+      - examples/cube_esp32
+      - modules
+      - modules/Cargo.lock
+      - modules/editor/pill_editor/Cargo.toml
+      - modules/engine/pill_core/src/profiling.rs
+      - modules/engine/pill_engine_core/src/frame_breakdown.rs
+      - modules/extensions/pill_master_renderer/modules/runtime/gpu/src/profiler.rs
+      - modules/frontends/pill_standalone/Cargo.toml
+    verified_at: null
+  user_guide/concepts/assets.md:
+    covers:
+      - examples/pills/pills_rust/src/lib.rs
+    verified_at: null
+  user_guide/concepts/commands.md:
+    covers: []
+    verified_at: null
+  user_guide/concepts/components.md:
+    covers:
+      - examples/pills/pills_rust/src/game.rs
+    verified_at: null
+  user_guide/concepts/entities.md:
+    covers:
+      - examples/pills/pills_rust/src/game.rs
+    verified_at: null
+  user_guide/concepts/resources.md:
+    covers:
+      - examples/pills/pills_rust/src/game.rs
+    verified_at: null
+  user_guide/concepts/script_components.md:
+    covers:
+      - devops/tests/projects/scene/src/lib.rs
+    verified_at: null
+  user_guide/concepts/systems.md:
+    covers:
+      - examples/pills/pills_rust/src/camera.rs
+    verified_at: null
+  user_guide/editor/editor.md:
+    covers:
+      - modules
+    verified_at: null
+  user_guide/editor/extending_editor.md:
+    covers:
+      - devops/tests/projects/editor_api
+      - modules/editor
+      - modules/editor/pill_editor_core/src/hooks
+      - modules/editor/pill_editor_core/src/tools.rs
+      - modules/extensions/pill_physics/modules/editor
+      - modules/extensions/pill_spline/modules/editor
+      - modules/extensions/pill_test/modules/editor
+    verified_at: null
+  user_guide/help/help.md:
+    covers: []
+    verified_at: null
+  user_guide/introduction/next_steps.md:
+    covers: []
+    verified_at: null
+  user_guide/introduction/overview.md:
+    covers:
+      - examples/cube/cube_csharp
+    verified_at: null
+  user_guide/introduction/quick_start.md:
+    covers:
+      - examples/cube/cube_rust/src/lib.rs
+    verified_at: null
+  user_guide/introduction/setup.md:
+    covers:
+      - devops/tests/projects/scene/src/lib.rs
+    verified_at: null
+  user_guide/introduction/what_is_pill.md:
+    covers: []
+    verified_at: null
+  user_guide/rendering/rendering.md:
+    covers:
+      - examples/cube/cube_rust
+      - examples/cube_no_editor/cube_no_editor_rust
+      - examples/pills/pills_rust
+    verified_at: null
+  user_guide/welcome.md:
+    covers:
+      - examples
+    verified_at: null

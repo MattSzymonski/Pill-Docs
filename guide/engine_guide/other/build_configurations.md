@@ -60,7 +60,7 @@ The features matter because of how Rust names symbols. Every exported function n
 
 After the build, the host copies each DLL into a private hot-load folder under a unique name and loads the copy. The build output stays free for the next build, which matters on Windows, where a loaded DLL is locked.
 
-A development executable also needs the Rust standard library as a shared library, `std-<hash>`, at load time. On Windows, the standalone's build script copies `std-*.dll` beside the executable, because the Windows loader searches the executable's folder. The script does nothing on other systems; on Linux the loader has to find `libstd-*.so` another way, for example through `LD_LIBRARY_PATH`.
+A development executable also needs the Rust standard library as a shared library, `std-<hash>`, at load time. The shared build-script code in `modules/frontends/build_support/stage_std_dylib.rs` copies `std-*.dll` beside the executable on every host. Windows finds it because the loader searches the executable's folder; on Linux the `$ORIGIN` run path set in `modules/.cargo/config.toml` finds the same copy.
 
 ## How does shipping mode build a project?
 
@@ -151,8 +151,8 @@ The value must be `Release` or `Debug`; `Release` is used when the variable is u
 - `modules/Cargo.toml` - the profiles: `release`, `release-fast`, `release-with-debug` and `development-optimized`.
 - `modules/frontends/pill_standalone/Cargo.toml` - the `development`, `shipping`, `rendering`, `profiling` and `metrics` features.
 - `modules/frontends/pill_standalone/src/main.rs` - the mode checks.
-- `modules/frontends/pill_standalone/build.rs` - the profile check and, on Windows, the `std` DLL copy.
-- `modules/build_support/stage_std_dylib.rs` - the shared `std` DLL copy, used by `pill_standalone` and `pill_editor`.
+- `modules/frontends/pill_standalone/build.rs` - the profile check and the `std` dylib staging call.
+- `modules/frontends/build_support/stage_std_dylib.rs` - the shared `std` dylib copy, used by `pill_standalone` and `pill_editor`.
 - `modules/hosting/pill_development_host/src/config.rs` - `host_cargo_command`, the recorded host profile and target triple, and `PILL_CSHARP_CONFIGURATION`.
 - `modules/hosting/pill_development_host/src/build_runner.rs` - `apply_cargo_host_overrides` and the private module build folder.
 - `devops/ci_cd/build_shipping.py` - the shipping build.

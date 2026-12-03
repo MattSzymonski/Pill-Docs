@@ -135,6 +135,7 @@ export const guideSidebarItems: DefaultTheme.SidebarItem[] = [
         "items": [
           { "text": "Editor", "link": "/guide/engine_guide/editor/editor" },
           { "text": "How the editor works", "link": "/guide/engine_guide/editor/editor_implementation" },
+          { "text": "Editor UI architecture", "link": "/guide/engine_guide/editor/editor_ui" },
           { "text": "Extending the editor", "link": "/guide/engine_guide/editor/extending_editor" }
         ]
       },

@@ -214,8 +214,9 @@ The editor does not have a renderer of its own for the scene. It uses **the proj
  Grid on/off                   SurfaceCameras.grid            the scene grid on editor views
  the selection                 SelectionOutlines              orange outlines on editor views
  gizmo handles, drag guides    DebugDraw                      lines and handle triangles
- "what is under this pixel?"   PickRequests                   the pick buffer
- asset thumbnails              PreviewRequests                one small off-screen render
+ "what is under this pixel?"   PickRequests                   a one-pixel instance-id snapshot
+ asset thumbnails              PreviewRequests                a colour snapshot of a file or a scene
+                               SnapshotRequests               the renderer draws them off-screen
                                PickResults, PreviewResults ◄── the answers, frames later
 ```
 
@@ -238,9 +239,9 @@ The renderer decides it from the bindings: a surface bound to a **view** camera 
 
 Through **picking**, which answers asynchronously:
 
-1. You click in a scene view. The executable writes a `PickRequest` for that pixel into `PickRequests`.
-2. In the next update, the renderer draws that view's entities into a hidden pick buffer, each as its own id, and asks the GPU to copy the clicked pixel back.
-3. A few frames later the copy finishes. The executable drains `PickResults` in phase 6 and moves the `EditorSelection`.
+1. You click in a scene view. The executable's CPU handle test runs first, so a handle under the pointer is grabbed at once; only a miss writes a `PickRequest` for that pixel into `PickRequests`.
+2. In the next update, `pill_rendering_core_editor` builds the snapshot: the frame's instances, the surface's camera, and a projection cropped to that pixel. The renderer draws them into a one-texel instance-id target and copies the texel back.
+3. A few frames later the copy finishes. The editor crate maps the id back to the entity it sent, writes a `PickResults` answer, and the executable drains it in phase 6 and moves the `EditorSelection`.
 4. In phase 4 of the next frame, the selection is published as `SelectionOutlines`, and the renderer draws the orange outline.
 
 The frame never waits for the GPU. That is why a click selects one or two frames later rather than instantly.
@@ -250,7 +251,7 @@ The frame never waits for the GPU. That is why a click selects one or two frames
 The gizmo's handles are not UI widgets; they are drawn by the renderer as debug geometry, and they are picked like entities.
 
 1. Each frame, the executable builds the handles for the selected entity (from `pill_editor_core::gizmo`) and draws them through `DebugDraw`.
-2. A press is a pick. If the answer names a handle (the pick value carries a handle bit), a **drag** starts and remembers the transform at the press.
+2. A press is answered by the CPU hit test, before any pick is asked. If it names a handle, a **drag** starts and remembers the transform at the press.
 3. Every mouse move computes the new transform **from the press**, not from the last move, so snapping never accumulates rounding errors, and writes it straight into the entity's `TransformComponent`. No undo step is recorded per move.
 4. On release, the executable writes the press's value back and queues one recorded `SetField` with the final value, so the whole drag is one undo step.
 

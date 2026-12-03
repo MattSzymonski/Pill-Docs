@@ -103,7 +103,6 @@ python devops/tests/run_all.py                               # every suite, tier
 python devops/tests/run_all.py --list                        # the run order
 python devops/tests/run_all.py --tier static                 # static, host, editor or build
 python devops/tests/run_all.py --set hot-reload              # a named set
-python devops/tests/run_all.py --only test_ui_theme.py test_picking.py
 python devops/tests/run_all.py --keep-going                  # do not stop at the first failure
 python devops/tests/run_all.py --catalogue                   # each suite's last recorded result
 ```
@@ -118,7 +117,6 @@ REM static, host, editor or build
 python devops/tests/run_all.py --tier static
 REM a named set
 python devops/tests/run_all.py --set hot-reload
-python devops/tests/run_all.py --only test_ui_theme.py test_picking.py
 REM do not stop at the first failure
 python devops/tests/run_all.py --keep-going
 REM each suite's last recorded result
@@ -130,7 +128,6 @@ python devops/tests/run_all.py                               # every suite, tier
 python devops/tests/run_all.py --list                        # the run order
 python devops/tests/run_all.py --tier static                 # static, host, editor or build
 python devops/tests/run_all.py --set hot-reload              # a named set
-python devops/tests/run_all.py --only test_ui_theme.py test_picking.py
 python devops/tests/run_all.py --keep-going                  # do not stop at the first failure
 python devops/tests/run_all.py --catalogue                   # each suite's last recorded result
 ```
@@ -208,7 +205,6 @@ Besides the suites in `devops/tests`, the gate runs `cargo fmt`, clippy in four 
 | `test_shader_recompile.py`             | an `.hlsl` edit is re-cooked and rebuilt on the GPU                                     |
 | `test_ui_theme.py`                     | the game's `.theme` override, live re-apply, refusals and fonts                         |
 | `test_render_chains.py`                | a `.pipeline` loads and its pass draws                                                  |
-| `test_picking.py`                      | picking returns the entity under the cursor and outlines it                             |
 | `test_multi_surface.py`                | one renderer drives two windows, also across a renderer reload                          |
 | `test_editor_revision.py`              | a module reload bumps the editor's revision counter                                     |
 | `test_csharp_bridge.py`                | C# hot reload: mirror layout, calls both ways, assembly swaps keeping state, migration  |
@@ -228,7 +224,6 @@ The times below come from runs recorded under `.construction_site/runs/` on the 
 | `test_log_contract.py`                   | about 3 s                                       |
 | `test_coding_standards.py`               | about 7 s, at most 18 s                         |
 | `test_harness_parsing.py`                | about 15 s                                      |
-| `test_ui_theme.py`, `test_manager_settings.py`, `test_hot_patch_coverage.py`, `test_render_chains.py`, `test_picking.py`, `test_hot_reload_assets.py` | 15 to 25 s on average |
 | `test_shader_recompile.py`, `test_resource_layout_fingerprint.py` | about 30 s, up to 2.5 min when they rebuild |
 | `test_shared_component_identity.py`      | about 45 s                                      |
 | `test_reload_edit_during_build.py`       | about 55 s                                      |

@@ -4,6 +4,8 @@
 
 Pill's profiling is a thin layer in `pill_core` over the Tracy client. Call sites use macros such as `profile_scope!`, which turn into nothing unless a Cargo feature enables them, and record nothing unless a Tracy viewer is connected. Every module reports through the one Tracy client inside `pill_core.dll/.so`, so the host, the extensions, the project and every hot patch appear on the same timeline.
 
+A run that has no Tracy - a device image, or a console someone is reading - can print the frame breakdown instead: a few lines every few seconds, with the frame's time and each step's and system's share of it. See [What if there is no Tracy at all?](#what-if-there-is-no-tracy-at-all).
+
 ## At a glance
 
 ```text
@@ -29,11 +31,11 @@ Pill's profiling is a thin layer in `pill_core` over the Tracy client. Call site
 
 Profiling is a compile-time feature so that a build without it carries no profiling code at all.
 
-`pill_core/src/profiling.rs` contains two versions of the profiling module. With `profiling` or `profiling-minimal`, the `enabled` module calls into `tracy-client`. Without either feature, a second module provides the same names as empty stubs: `TracyZone` is an empty struct, `init()` does nothing, and every macro expands to nothing or to a stub call the compiler removes.
+`pill_core/src/profiling/` is the shared front, and `tracy_backend.rs` in it is the Tracy half. With `profiling` or `profiling-minimal` the backend calls into `tracy-client`; without either feature a second version of the backend provides the same names as empty stubs, and the guard (`ScopeGuard`, once named `TracyZone`) is an empty struct the compiler drops. `init()` does nothing and every macro expands to nothing or to a stub call.
 
 This matters for shipping mode. A shipped project has no Tracy code, no Tracy thread and no listening socket, and nobody has to remove profiling calls from the code before shipping.
 
-`profiling` and `profiling-minimal` cannot be enabled together. `profiling.rs` stops the build with a `compile_error!` when both are on, because each one selects a different set of Tracy capabilities.
+`profiling` and `profiling-minimal` cannot be enabled together. `profiling/mod.rs` stops the build with a `compile_error!` when both are on, because each one selects a different set of Tracy capabilities.
 
 ## Why does a zone cost almost nothing while Tracy is closed?
 
@@ -125,6 +127,148 @@ The `frame` zone wraps the update's work but not the wait for the frame budget. 
 
 Plots, zone text, messages and thread names need full `profiling`. `profiling-minimal` records zones and frame marks only.
 
+## What if there is no Tracy at all?
+
+A device image has no Tracy, and most desktop runs have no viewer attached. The
+same zones can still be measured: the scope recorder turns every zone into a
+node of one per-frame tree, written to the metrics export, and every single
+zone into a span line in a second file.
+
+### The switch
+
+`engine.scope_profiling` in `project_settings.yaml` is a table: one `level:`
+and any number of `targets:`, each a module path and a level.
+
+```yaml
+engine:
+  scope_profiling:
+    level: standard                          # every zone (off | standard | detailed)
+    targets:                                 # per module path, applied last
+      pill_engine_core::ecs::query: detailed
+      pill_physics: detailed
+      pill_renderer: off
+```
+
+The three levels:
+
+| Level      | Records                                                             |
+|------------|---------------------------------------------------------------------|
+| `off`      | nothing                                                             |
+| `standard` | the coarse lane: the frame, each system, each renderer stage        |
+| `detailed` | both lanes, including the per-entity zones (the fine lane)          |
+
+A target names a module path - what `module_path!()` returns - and covers that
+module and everything below it, matched at a `::` boundary, so `pill_renderer`
+covers `pill_renderer::renderer` and never `pill_renderer_api`. The longest
+matching target wins, and a call site no target matches takes `level`. Two
+targets for one module are not needed: the longer path is the one that applies.
+A table that names only targets records everything at `standard` except what
+the targets say.
+
+The value is read once, before the engine starts. The run logs what it applied:
+
+```text
+scope profiling | level=standard targets=1
+scope profiling | target=pill_renderer level=off
+```
+
+A project that writes neither a level nor a target is unconfigured: the
+recorder stays off and Tracy keeps its own gate. Once the table names a level
+or a target, it is the only gate for both backends, so `pill_renderer: off`
+draws no Tracy zone for that module either. `detailed` on a module is the same
+as `standard` in a build without `profiling-fine` or `metrics`, because the
+fine call sites do not exist there.
+
+Each call site resolves its level once and caches it, tagged with the
+configuration's generation, so entering a zone costs one atomic load and an
+unchanged table is never re-resolved; a replaced table is picked up on the next
+entry, and a hot-reloaded image starts with fresh call sites and resolves
+again.
+
+The level can also come from the environment:
+`PILL__ENGINE__SCOPE_PROFILING__LEVEL` overrides `level:` (the value is a row
+of the settings schema like any other), and the older
+`PILL__ENGINE__SCOPE_PROFILING` is still read as the level when the new one is
+absent, with a warning naming the new variable. Targets are file-only, the way
+`host.logging.targets` is: a table cannot be set from one variable.
+
+A build without the `metrics` feature records nothing; asking it for a level
+logs one warning that nothing will be recorded into the export.
+
+### What is recorded
+
+The coarse lane holds zones that run a bounded number of times per frame: the
+frame phase, each system, each renderer stage. The fine lane holds the
+per-entity zones - the component and resource accessors, the structural
+changes and the per-archetype query zones - which run once per call or per
+entity and would otherwise drown the frame.
+
+A node is `(parent node, call site, name)`. A call site's identity is its name,
+function, file and column, not its line, so a module reload or a hot patch that
+moves a zone keeps its node. Each thread keeps its own stack and its own
+totals; the end-of-frame step merges them once, after the `frame` zone has
+closed. A zone that ends out of order - what a managed invocation that leaves
+one open produces - closes the zones above it first. A node with no enclosing
+zone is a root, tagged by the kind of thread it opened on: the frame thread, or
+another one. The other threads' roots are summed as CPU time.
+
+### The outputs
+
+With `PILL_METRICS_EXPORT=<file>`, the export the frame metrics already use
+gains three kinds of line:
+
+```text
+{"t":1.25,"kind":"scope_node","node":17,"parent":4,"name":"system: curl_noise",
+ "function":"…","file":"…","line":2470,"lane":"coarse","root":"frame"}
+{"t":1.25,"kind":"scope","node":17,"inclusive_ms":[2.1,2.0],"self_ms":[1.9,1.8],"calls":[1,1]}
+{"t":1.25,"metric":"profile.overhead_ms","kind":"histogram","values":[0.02]}
+```
+
+A `scope_node` line is written once per node; each `scope` line carries one
+inclusive, self and calls value per frame the flush covered;
+`profile.overhead_ms` is the measured cost of recording the frame's zones. The
+export's format version stays 1 because readers already keep kinds they do not
+know.
+
+Every system that ran is exported as `ecs.system_time_ms{system=<name>}`,
+scopes on or off, so a per-system breakdown never needs the recorder.
+
+`PILL_SPAN_EXPORT=<file>` writes the span stream: a header, a `call_site` table
+and a `thread` table written once each, then one line per zone:
+
+```text
+{"kind":"span","s":7,"n":12,"p":6,"th":0,"b":1000,"e":250000}
+```
+
+`s` is the span, `n` its node, `p` its parent span, `th` its thread and `b`/`e`
+its start and end in nanoseconds. The writer drains a bounded per-thread buffer
+on its own thread; when the buffer is full the span is dropped and a running
+`dropped` total is written, so a recording thread never waits on the file.
+
+### What it costs
+
+A zone reads one clock on entry and one on exit while recording, and one shared
+lock is never taken on the zone path: each thread writes only its own totals.
+On the pills demo (100,000 entities), with five three-second windows a side:
+
+| Posture  | Frame time, scopes off | Frame time, scopes standard | Verdict |
+| -------- | ---------------------- | ------------------------- | ------- |
+| headless | 28.8 ms                | 27.3 ms                   | within noise |
+| windowed | 35.0 ms                | 36.0 ms                   | +3.0%, within noise |
+
+The worst frame of the windowed run regressed by 19%, which is the tail the
+recorder's per-zone cost lands in; decimation is the follow-up once that
+matters. A cycle counter measured against the platform clock changed no metric
+significantly, so the recorder reads `pill_core::platform::Instant`.
+
+### Reading the tree
+
+Pill Lab's `pills_iteration` and `pills_windowed` record the tree: one metric
+per node, one tree breakdown per node whose phases are its children plus its
+own work, one breakdown per root thread kind, and the per-system breakdown.
+`--no-scopes` runs the same benchmark with the recorder off, and a comparison
+across the two warns that its verdicts cross measurement levels.
+
 ## How do `metrics` values reach Tracy?
 
 The `metrics` feature installs one recorder that forwards gauges and histograms to Tracy plots.
@@ -180,7 +324,7 @@ Independently of Tracy, the renderer also logs pass times and shader invocation 
 | `pill_development_host` | `profiling`        | `pill_engine/profiling`, `pill_core/tracy`, `pill_player/profiling`            |
 | `pill_engine`           | `profiling`, `profiling-fine`, `profiling-minimal`, `profiling-memory`, `profiling-verify`, `metrics` | the matching `pill_engine_core` features |
 | `pill_engine_core`      | `profiling`        | `tracy-client` with sampling, context switches, system tracing, on-demand, code transfer, callstack inlines and the crash handler; `pill_core/profiling`, `pill_core/tracy` |
-| `pill_core`             | `profiling`        | the zones, plots, messages and threads in `profiling.rs`                       |
+| `pill_core`             | `profiling`        | the zones, plots, messages and threads in `profiling/`                         |
 | `pill_core`             | `tracy`            | the `tracing_tracy::TracyLayer` in the telemetry stack                         |
 
 The `?` in `pill_development_host?/profiling` means the feature applies to the host only when the host is part of the build, so `profiling` also works in shipping mode, where `pill_standalone` does not compile the host.
@@ -189,13 +333,15 @@ The `?` in `pill_development_host?/profiling` means the feature applies to the h
 
 **Files:**
 
-- `modules/engine/pill_core/src/profiling.rs` - the macros, `TracyZone`, `DirectZone`, the lane check, frame marks, `GpuTimeline` and the parallel-utilization plots.
+- `modules/engine/pill_core/src/profiling/` - the macros, `ScopeGuard`, the Tracy backend's zone, the lane check, frame marks, `GpuTimeline` and the parallel-utilization plots.
 - `modules/engine/pill_core/src/telemetry.rs` - `TelemetryBuilder::with_tracy`, `with_fine_profiling` and the Tracy layer's filter.
 - `modules/engine/pill_core/src/metrics.rs` - the `metrics` recorder and its forwarding to Tracy plots.
-- `modules/engine/pill_engine_core/src/engine.rs` - the update loop's frames, zones and plots.
+- `modules/engine/pill_engine_core/src/frame_breakdown.rs` - the console frame breakdown's accumulator and the block it formats.
+- `modules/engine/pill_engine_core/src/engine.rs` - the update loop's frames, zones and plots, and the breakdown's step readings.
 - `modules/engine/pill_engine_core/src/lib.rs` - the `profiling-memory` global allocator.
 - `modules/engine/pill_engine_core/src/config.rs` - `PROFILING_MEMORY_ALLOCATIONS_SAMPLING_FREQUENCY`.
 - `modules/hosting/pill_player/src/telemetry.rs` - where the player turns on the Tracy lanes and installs the `metrics` recorder.
+- `modules/hosting/pill_player/src/runtime.rs` - the `Heartbeat` line and the frame breakdown that follows it.
 - `modules/editor/pill_editor/Cargo.toml` - the editor's `profiling` and `profiling-fine` features.
 - `modules/editor/pill_editor/src/runner/frame.rs` - the `UI refresh` secondary frame, one per redraw.
 - `modules/editor/pill_editor/src/overlay.rs`, `modules/editor/pill_editor_core/src/boundary.rs` and the shell crate's `shell.rs` - the editor's four UI zones.

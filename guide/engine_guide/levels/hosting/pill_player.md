@@ -135,7 +135,7 @@ Any type that hands out `raw-window-handle` 0.6 window and display handles satis
 
 The attach is asynchronous because building a backend is: a native frontend blocks on it once, a browser frontend awaits it.
 
-Each update of a windowed player then runs the engine, draws what the `rendering` ECS system left in the frame, and hands back the pick and preview results the GPU finished since the last update. A world without those resources drops the results rather than growing them.
+Each update of a windowed player then runs the engine, draws what the `rendering` ECS system left in the frame, and hands back the snapshot answers the GPU finished since the last update. A world without those resources drops the results rather than growing them.
 
 A build that links no renderer still compiles the windowed path; attaching reports it by name and points at the `rendering` feature.
 

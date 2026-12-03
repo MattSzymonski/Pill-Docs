@@ -15,6 +15,7 @@ Profiling shows where each update spends its time: which ECS systems are slow, h
 | Can I time my own code?                 | Yes, with `pill_engine::profile_scope!`                                           |
 | Can I see GPU time?                     | Yes, also set `PILL_GPU_PROFILE=1`                                                |
 | Does it work in the editor?             | Yes. Build `pill_editor` with `--features profiling`; see [the editor section](#how-do-i-profile-the-editor) |
+| Can I see timings without Tracy?        | Yes. Set `engine.frame_breakdown: true` in the project's settings and read the block the console prints every few seconds; see [Where do I see timings without Tracy?](#where-do-i-see-timings-without-tracy) |
 
 ## What do I need?
 
@@ -104,6 +105,59 @@ Tracy shows each update as one **frame**: Tracy's name for one pass of the main 
 
 Click a zone to see its details. Some zones carry extra text, such as the time an ECS system last ran.
 
+## Where do I see timings without Tracy?
+
+A run without a viewer can still measure its zones: a build with the `metrics`
+feature records the frame's whole scope tree and writes it to a file. Turn it
+on under `engine:` in the project's `project_settings.yaml`, or for one run:
+
+```yaml
+engine:
+  scope_profiling: standard
+```
+
+```powershell
+$env:PILL__ENGINE__SCOPE_PROFILING__LEVEL = "standard"
+```
+
+Targets are file-only; the level is the one value the environment can set.
+
+`standard` records the zones that run a bounded number of times per frame - the
+frame phases, each system, each renderer stage. `detailed` adds the per-entity
+zones, which change what they measure.
+
+A `targets:` table narrows or widens a module without changing the rest, because
+each zone resolves its level once from the module it was written in:
+
+```yaml
+engine:
+  scope_profiling:
+    level: standard
+    targets:
+      pill_engine_core::ecs::query: detailed   # the query code, in detail
+      pill_renderer: off                       # the renderer, not at all
+```
+
+A target is a module path and covers everything below it, so `pill_renderer`
+covers `pill_renderer::renderer`. A module no target names keeps `level:`. The
+table also gates Tracy: a module set to `off` draws no Tracy zone either, and a
+project that writes no table at all leaves Tracy exactly as it was.
+
+The table is read at start-up and the run logs `scope profiling |
+level=standard targets=2` and one line per target. A build without `metrics`
+warns that nothing will record.
+
+Point `PILL_METRICS_EXPORT` at a file and the export the frame metrics already
+write gains the tree: a `scope_node` line per node, a `scope` line per node per
+frame, and a `profile.overhead_ms` sample. Every system that ran is there as
+`ecs.system_time_ms{system=<name>}`, scopes on or off. `PILL_SPAN_EXPORT`
+writes every zone as one span line, with a call-site and a thread table
+written once.
+
+Pill Lab reads all of it: `python devops/benchmarks/pill_lab.py run
+pills_iteration` shows the tree as a folding breakdown, and `--no-scopes`
+measures the same project with the recorder off so you can compare the two.
+
 ## How do I time my own code?
 
 Open a zone with `profile_scope!`. The zone starts where you write it and ends when the variable goes out of scope.
@@ -132,13 +186,22 @@ Tracy shows `mark blocked cells` nested inside `rebuild navigation grid`, so you
 
 Bind the zone to a named variable such as `_zone`. If you write `let _ = profile_scope!(...)`, Rust drops the zone at once and Tracy shows a zone of almost zero length.
 
-A zone name can include values:
+Keep a count or an index out of the name and send it as detail text instead.
+The name should stand for one place in the code, so every entry of it gathers
+into one node in the scope tree; the number belongs in the zone's text:
 
 ```rust
-let _zone = profile_scope!("spawn wave {}", wave_number);
+let _zone = profile_scope!("spawn wave", [("wave: {}", wave_number)]);
 ```
 
-Pill only builds that text while Tracy is connected, so the formatting costs nothing when nobody is watching.
+Pill builds that text only while Tracy is connected, so the formatting costs
+nothing when nobody is watching. When the name itself is only known at run
+time, make it once and reuse the handle:
+
+```rust
+let wave_zone = pill_engine::profiling::ScopeName::intern("spawn wave");
+let _zone = profile_scope!(name = wave_zone, [("wave: {}", wave_number)]);
+```
 
 You can also send numbers to Tracy as a graph:
 
@@ -219,7 +282,8 @@ The first build in this profile compiles everything again, so it takes a while.
 
 ## Where is this in the code?
 
-- `modules/engine/pill_core/src/profiling.rs` - the `profile_scope!`, `profile_plot!` and other profiling macros.
+- `modules/engine/pill_core/src/profiling/` - the `profile_scope!`, `profile_plot!` and other profiling macros.
+- `modules/engine/pill_engine_core/src/frame_breakdown.rs` - the console frame breakdown's accumulator and block.
 - `modules/frontends/pill_standalone/Cargo.toml` - the `profiling`, `profiling-fine` and `metrics` features.
 - `modules/editor/pill_editor/Cargo.toml` - the editor's `profiling` and `profiling-fine` features, and its UI zones in `src/runner/`, `src/overlay.rs` and the shell crate's `shell.rs`.
 - `modules/extensions/pill_master_renderer/modules/runtime/gpu/src/profiler.rs` - GPU measurements and the `GPU` timeline.

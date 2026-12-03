@@ -62,7 +62,6 @@ After that, every window event is translated into the engine's own input vocabul
 Two test frontends live in the same executable, both switched on by an environment variable and compiled only in Development mode.
 
 - **A second window** (`PILL_SECOND_VIEW=1`) draws the same world through a second camera as surface 1. `PILL_SECOND_VIEW_SECONDS` closes it after a while.
-- **A picking probe** (`PILL_PICK_TEST=1`) waits for the scene to settle, then picks through the renderer and reports what it found.
 
 ## What happens when something fails?
 
@@ -94,7 +93,6 @@ The run can end with one of three things: a host failure, a renderer failure, or
 | `ECS_LOG_DIR`              | Adds a file lane to telemetry                |
 | `PILL_SECOND_VIEW`         | Opens the second window (Development only)   |
 | `PILL_SECOND_VIEW_SECONDS` | Closes it after that many seconds            |
-| `PILL_PICK_TEST`           | Runs the picking probe (Development only)    |
 
 **Commands**
 

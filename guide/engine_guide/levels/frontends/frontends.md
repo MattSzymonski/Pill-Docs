@@ -102,7 +102,6 @@ Gamepads are the exception. Only `pill_standalone` polls gamepads and plays the 
 In development mode, `pill_standalone` offers two test helpers, switched on with environment variables:
 
 - `PILL_SECOND_VIEW=1` opens a second window that the renderer also draws into.
-- `PILL_PICK_TEST=1` picks what is under the window's centre and corner and outlines what the centre hit, to test picking.
 
 ## Configuration
 
