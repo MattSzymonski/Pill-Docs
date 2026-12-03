@@ -2,9 +2,9 @@
 
 ## Summary
 
-Rendering turns your world into a picture. You never draw anything yourself. You describe the scene with components, and after your ECS systems have run each update, the renderer reads those components and draws them.
+Rendering turns your world into a picture. You never draw anything yourself. You describe the scene with components, and after your systems have run each update, the renderer reads those components and draws them.
 
-An entity is drawn when it has a `TransformComponent` and a `MeshRendererComponent`. The world also needs one entity with a `CameraComponent` to look through. Pill's renderer, the **master renderer**, is on in every project by default and starts with a ready-made **PBR pipeline**: lit meshes, an optional sky, bloom, tone mapping and a final colour grade.
+An entity is drawn when it has a `TransformComponent` and a `MeshRendererComponent`. The world also needs one entity with a `CameraComponent` to look through. Pill's GPU renderer, `pill_renderer`, is on in every windowed project and starts with a ready-made **PBR pipeline**: lit meshes, an optional sky, bloom, tone mapping and a final colour grade.
 
 ## At a glance
 
@@ -15,12 +15,12 @@ An entity is drawn when it has a `TransformComponent` and a `MeshRendererCompone
 | a shape                                 | a `Mesh` asset, from an `.obj` file                             |
 | a surface look                          | a `Material` asset, usually a `.material` file                  |
 | an image on a surface                   | a `Texture` asset, from a `.png`, `.jpg` or `.hdr` file         |
-| a sky                                   | a sky material, passed to `pbr_pipeline::set_skybox`            |
+| a sky                                   | a sky material, set on the default chain's skybox pass          |
 | a different look for the whole picture  | another pipeline, set on the `RenderingManager` resource        |
 | your own shading                        | an HLSL shader under `res`, named by a material                 |
 | lines and labels while debugging        | the `DebugDraw` resource                                        |
 
-The renderer's types come from the crate `pill_master_renderer_data`. Your project depends on it in its `Cargo.toml`, with `default-features = false`, the same way every example project does.
+The renderer's types come from the crate `pill_rendering`. Your project depends on it in its `Cargo.toml`, with `default-features = false`, the same way every example project does.
 
 ## What do I need to put something on screen?
 
@@ -40,7 +40,7 @@ A **mesh** is a shape: its vertices and triangles. A **material** says how the s
 > use std::path::Path;
 >
 > use pill_engine::*;
-> use pill_master_renderer_data::{
+> use pill_rendering::{
 >     CameraComponent, Material, Mesh, MeshRendererComponent, TransformComponent,
 > };
 >
@@ -82,19 +82,19 @@ A **mesh** is a shape: its vertices and triangles. A **material** says how the s
 >
 > The `cube` example (`examples/cube/cube_rust`) is this project, complete, with the mesh and material files.
 
-That is all the rendering code a project needs. To move the cube, change its `TransformComponent` in an ECS system. The renderer draws the new position in the same update.
+That is all the rendering code a project needs. To move the cube, change its `TransformComponent` in a system. The renderer draws the new position in the same update.
 
 ## What happens every update?
 
 Every update has two halves: your code changes the world, then the renderer draws it.
 
 ```text
- your ECS systems         the `rendering` ECS system        the renderer
+ your systems             the `rendering` system            the renderer
  and scripts        ──►   reads cameras, transforms   ──►   draws every view
  change components        and mesh renderers                and shows the picture
 ```
 
-- The `rendering` ECS system runs in the `post_project` phase, after your ECS systems and script components. So it always sees the final positions of the update.
+- The `rendering` system runs in the `post_project` phase, after your systems and script components. So it always sees the final positions of the update.
 - Your project never calls the renderer. Adding, changing and removing components is the whole interface.
 - In the editor, rendering also runs while you edit, so the Scene views show your scene before you press Play.
 
@@ -180,7 +180,7 @@ A `.material` file is YAML. This is the `cube` example's material:
 
 ```yaml
 format_version: 1
-asset_type: pill_master_renderer::assets::Material
+asset_type: pill_rendering::assets::Material
 guid: 0000000000000000000000000000c002
 asset:
   shader: 8cedb4197c9f26a86708b1cd14399eab   # the PBR shader
@@ -214,13 +214,13 @@ asset:
 Build the material with `Material::builder` and add it to the `AssetManager`. Always name a shader: a builder that names none uses the built-in shader, which the default pipeline does not draw.
 
 ```rust
-use pill_master_renderer_data::{config::pbr_pipeline, Material, Shader};
+use pill_rendering::{Material, Shader};
 
 let assets = world
     .get_resource_mut::<AssetManager>()
     .ok_or("the AssetManager is missing")?;
 let pbr_shader = assets
-    .handle_by_name::<Shader>(pbr_pipeline::SHADER_PATH)
+    .handle_by_name::<Shader>("shaders/pbr_pipeline/pbr_fragment.hlsl")
     .ok_or("the PBR shader is not installed")?;
 let red = assets.add(
     Material::builder("red")
@@ -232,6 +232,8 @@ let red = assets.add(
         .build(),
 );
 ```
+
+A shader is an imported asset, named by the path it came from, so the PBR shader's name is `shaders/pbr_pipeline/pbr_fragment.hlsl` - the path inside the renderer's `res`, which it mounts as a read-only module root.
 
 A material created in code has no file and no guid, so a scene cannot save a reference to it. See [Assets](../concepts/assets.md).
 
@@ -254,7 +256,7 @@ Give the default pipeline a **sky material**: a material whose shader is one of 
 
     ```yaml
     format_version: 1
-    asset_type: pill_master_renderer::assets::Material
+    asset_type: pill_rendering::assets::Material
     guid: 7d3e1f0a9b8c4d2e6f1a3b5c7d9e0f12
     asset:
       shader: 5628c9e4d9278fec79998a7adab65bc3   # the equirect sky shader
@@ -270,10 +272,12 @@ Give the default pipeline a **sky material**: a material whose shader is one of 
       rendering_order: 255
     ```
 
-3. Load the texture, then the material, and hand the material to the pipeline:
+3. Load the texture, then the material, and give the material to the chain's skybox pass:
 
     ```rust
-    use pill_master_renderer_data::{config::pbr_pipeline, Material, Texture, TextureImportSettings, TextureType};
+    use pill_rendering::{
+        Material, PassKind, RenderPass, RenderingPipeline, Texture, TextureImportSettings, TextureType,
+    };
 
     assets.import(
         AssetImport::<Texture>::new("textures/sky.hdr", MetadataPolicy::CreateIfMissing)
@@ -284,10 +288,29 @@ Give the default pipeline a **sky material**: a material whose shader is one of 
     let sky = assets
         .import_standalone::<Material>(Path::new("materials/sky.material"))?
         .handle;
-    pbr_pipeline::set_skybox(assets, Some(sky))?;
+
+    // The default chain is installed under this asset name. Its skybox pass
+    // draws nothing until it has a material.
+    let chain = assets
+        .handle_by_name::<RenderingPipeline>("pill.pbr.pipeline")
+        .ok_or("the PBR chain is not installed")?;
+    let passes: Vec<_> = assets
+        .get(chain)
+        .ok_or("the PBR chain is gone")?
+        .passes
+        .iter()
+        .map(|entry| entry.pass)
+        .collect();
+    for pass in passes {
+        if let Some(pass) = assets.get_mut(pass) {
+            if pass.kind == PassKind::Skybox {
+                pass.material = sky;
+            }
+        }
+    }
     ```
 
-`pbr_pipeline::set_skybox(assets, None)` turns the sky off again. A texture imported as `Cubemap` works with the cubemap sky shader, `a6dfb611b11dfb57c5039dd8b6fc1a46`.
+The default chain is installed under the asset name `pill.pbr.pipeline`, and its skybox pass draws nothing until it has a material. Setting the material back to `Handle::INVALID` turns the sky off again. A texture imported as `Cubemap` works with the cubemap sky shader, `a6dfb611b11dfb57c5039dd8b6fc1a46`.
 
 ## How do I change how the whole picture looks?
 
@@ -306,31 +329,33 @@ The default PBR pipeline has these passes:
 
 You can pick one of these pipelines:
 
-| Pipeline           | How to choose it                                    | What you get                                                        |
-| ------------------ | --------------------------------------------------- | ------------------------------------------------------------------- |
-| PBR (the default)  | nothing to do                                       | lit meshes, bloom, tone mapping, colour grade                        |
-| simple             | `simple_pipeline::install`, then `set_pipeline`     | one lit pass straight to the window, no post-processing              |
-| built-in           | `RenderingManager::clear()`                         | one pass that draws every material through its own shader            |
-| your own           | build `RenderPass` and `RenderingPipeline` assets   | anything; see [How rendering works](../../engine_guide/rendering/rendering.md) |
+| Pipeline           | How to choose it                                        | What you get                                                        |
+| ------------------ | ------------------------------------------------------- | ------------------------------------------------------------------- |
+| PBR (the default)  | nothing to do                                           | lit meshes, bloom, tone mapping, colour grade                        |
+| simple             | build a one-pass chain on the simple shader, then `set_pipeline` | one lit pass straight to the window, no post-processing     |
+| built-in           | `RenderingManager::clear()`                             | one pass that draws every material through its own shader            |
+| your own           | build `RenderPass` and `RenderingPipeline` assets       | anything; see [How rendering works](../../engine_guide/rendering/rendering.md) |
 
-> **Example:** the `cube_no_editor` example switches to the simple pipeline and builds a material for its shader. The simple shader reads `tint` and `specularity`, and the textures `color` and `normal`, so a PBR material does not fit it.
+> **Example:** the simple pipeline is one geometry pass that writes the window. The renderer ships its shader; the project builds the pass and the chain around it, then hands the chain to the resource.
 >
 > ```rust
-> use pill_master_renderer_data::{config::simple_pipeline, Material, RenderingManager, Shader};
+> use pill_rendering::{
+>     Material, PassKind, PassTarget, RenderPass, RenderingManager, RenderingPipeline, Shader,
+> };
 >
 > let assets = world
 >     .get_resource_mut::<AssetManager>()
 >     .ok_or("the AssetManager is missing")?;
-> let pipeline = simple_pipeline::install(assets)?;
 > let shader = assets
->     .handle_by_name::<Shader>(simple_pipeline::SHADER_PATH)
->     .ok_or("the simple pipeline has no shader")?;
-> let material = assets.add(
->     Material::builder("cube")
->         .shader(&shader)
->         .color_parameter("tint", [0.2, 0.6, 1.0])
->         .build(),
+>     .handle_by_name::<Shader>("shaders/simple_pipeline/default_lit_fragment.hlsl")
+>     .ok_or("the simple shader is not installed")?;
+> let pass = assets.add(
+>     RenderPass::new("my_project.simple")
+>         .with_kind(PassKind::Geometry)
+>         .with_shader(shader)
+>         .with_target(PassTarget::Surface),
 > );
+> let pipeline = assets.add(RenderingPipeline::new().with_pass(pass));
 >
 > world
 >     .get_resource_mut::<RenderingManager>()
@@ -398,10 +423,10 @@ Write the fragment stage in HLSL under `res`, describe its inputs in a `.meta` f
 >
 > ```yaml
 > format_version: 1
-> asset_type: pill_master_renderer::assets::Shader
+> asset_type: pill_rendering::assets::Shader
 > guid: 3f1c0d9e8b7a46e5a2c4d6e8f0a1b2c3
 > settings:
->   vertex: common_shaders/default_vertex.wgsl
+>   vertex: shaders/common_shaders/default_vertex.wgsl
 >   parameters:
 >   - name: tint
 >     type: Color
@@ -419,7 +444,7 @@ Write the fragment stage in HLSL under `res`, describe its inputs in a `.meta` f
 - **Every parameter takes one `float4`**, in the order the `.meta` lists them. A `Color` is in `.xyz`, a `Scalar` in `.x`, and a `Bool` is the integer 0 or 1 in `.x` (declare that slot as `uint4`). Declaring two parameters in one `float4` reads the wrong values.
 - **Parameters are matched by name.** A material value whose name the shader does not list is ignored. A listed parameter the material does not set reads as zero.
 - **Resources sit in four fixed groups:** group 0 holds engine values, group 1 the camera, group 2 the parameters (at binding 0), and group 3 the textures, at the bindings the `.meta` gives.
-- **Keep `engine_parameters` and `camera_parameters` on** when you pair with the default vertex stage `common_shaders/default_vertex.wgsl`, as every shipped lit shader does.
+- **Keep `engine_parameters` and `camera_parameters` on** when you pair with the default vertex stage `shaders/common_shaders/default_vertex.wgsl`, as every shipped lit shader does.
 - **Texture types:** `Color`, `Normal`, `Equirect`, `Cubemap`, or `Depth` for a depth buffer, which only a pass can supply.
 
 ### Which pass draws my shader?
@@ -430,9 +455,7 @@ That depends on the pipeline, because a pass chooses which materials it draws.
 - **PBR pipeline (the default):** the opaque pass draws only materials that use the PBR shader. Add a pass for your shader that writes the same picture, `hdr`, so your meshes still get bloom and tone mapping:
 
     ```rust
-    use pill_master_renderer_data::{
-        config::pbr_pipeline, PassTarget, PipelinePass, RenderPass, RenderingPipeline,
-    };
+    use pill_rendering::{PassTarget, PipelinePass, RenderPass, RenderingPipeline};
 
     // `unlit_shader` is the handle `world.load_asset::<Shader>` returned in step 3.
     let unlit_pass = assets.add(
@@ -441,7 +464,7 @@ That depends on the pipeline, because a pass chooses which materials it draws.
             .with_target(PassTarget::Offscreen("hdr".to_owned())),
     );
     let pipeline = assets
-        .handle_by_name::<RenderingPipeline>(pbr_pipeline::PIPELINE_NAME)
+        .handle_by_name::<RenderingPipeline>("pill.pbr.pipeline")
         .ok_or("the PBR pipeline is not installed")?;
     // Right after the opaque pass, which is the pipeline's first entry.
     assets
@@ -466,14 +489,18 @@ export PILL_SLANGC="C:/tools/slang/bin/slangc.exe"
 ```
 
 - The development host compiles your project's shaders when it starts. The result, `<name>_fragment.wgsl`, sits beside the source.
-- While the host runs, saving a `.hlsl` file compiles it again, and the new version draws a moment later without rebuilding any module. `PILL_ASSETS_HOT_RELOADING=0` turns this off.
+- While the host runs, saving a `.hlsl` file compiles it again, and the new version draws a moment later without rebuilding any module. `PILL__HOST__ASSETS_HOT_RELOADING=0` turns this off.
 - A shader that does not compile is reported in the log, and the previous version keeps drawing.
 - A shipping bundle compiles your shaders before it packs `res`.
 - Put shared code in a folder named `include` anywhere under `res`. Every `include` folder is on every shader's include path.
 
+**Can my shader use the engine's own shader code?** Yes. The loaded modules' `include` folders are on your shader's include path too, after your own, so `#include "pbr_surface.hlsl"` reaches the PBR surface functions the renderer ships - `PbrSurface`, `shade_pbr_surface` - and you can shade the same surface the default shader does.
+
+> **Example:** your fragment stage includes `pbr_surface.hlsl`, fills a `PbrSurface` and returns `shade_pbr_surface(surface)`. Editing that header in your own tree changes what your shader compiles to; the module's copy is only reached when your tree has no file of that name, because a project header wins a shared name.
+
 ## How do I draw debug lines and labels?
 
-Use the `DebugDraw` resource from any ECS system. A line or label you add is drawn on top of the picture for one update, unless you give it a lifetime.
+Use the `DebugDraw` resource from any system. A line or label you add is drawn on top of the picture for one update, unless you give it a lifetime.
 
 ```rust
 // Draws a red line from each entity straight up, one unit long.
@@ -494,7 +521,7 @@ fn show_up_vectors(
 
 - `DebugDraw` also draws boxes (`aabb`), circles, spheres, arrows and text labels (`label_world`, `label_screen`).
 - `DebugStyle` sets the colour, whether meshes in front hide the line (`depth_test`, on by default) and how long it stays (`lifetime`).
-- Debug drawing is always on in the development host. In a shipping or browser build it starts as the `debug_draw:` key in `project_settings.yaml` says (off when absent), and `set_enabled` switches it while the project runs.
+- Debug drawing is always on in the development host. In a shipping or browser build it starts as `engine.debug_draw` in `project_settings.yaml` says (off when absent), and `set_enabled` switches it while the project runs.
 
 ## Why can't I see my object?
 
@@ -514,9 +541,10 @@ Check these, in order:
 The log helps too. Rendering writes under the `engine::rendering` target, and `[render] frame draws` reports how many passes drew something each time that number changes. For more detail, raise the level in `project_settings.yaml`:
 
 ```yaml
-logging:
-  targets:
-    engine::rendering: debug
+host:
+  logging:
+    targets:
+      engine::rendering: debug
 ```
 
 ## Where is this in the code?
@@ -524,15 +552,16 @@ logging:
 | What                                                     | Where                                                              |
 | -------------------------------------------------------- | ------------------------------------------------------------------ |
 | `CameraComponent`                                        | `pill_renderer_api`, `components/camera.rs`                        |
-| `MeshRendererComponent`, `DirectionalLightComponent`     | `pill_master_renderer_data`, `components/`                         |
-| `Mesh`, `Texture`, `Shader`, `Material`                  | `pill_master_renderer_data`, `assets/`                             |
-| `RenderPass`, `RenderingPipeline`                        | `pill_master_renderer_data`, `assets/render_pass.rs`, `assets/rendering_pipeline.rs` |
-| `RenderingManager`                                       | `pill_master_renderer_data`, `rendering_manager.rs`                |
-| The PBR, simple and sky pipelines                        | `pill_master_renderer_data`, `config/`                             |
-| The default material file                                | `pill_master_renderer_data`, `res/defaults/pill.pbr.material`      |
-| The shipped shaders                                      | `pill_master_renderer_data`, `shader_sources/`                     |
-| The `rendering` ECS system                               | `pill_master_renderer` (the GPU module), `frame.rs`                |
-| `DebugDraw`                                              | `pill_engine_core`, `services/debug_draw.rs`                       |
+| `MeshRendererComponent`, `DirectionalLightComponent`     | `pill_rendering`, `components/`                         |
+| `Mesh`, `Texture`, `Shader`, `Material`                  | `pill_rendering`, `assets/`                             |
+| `RenderPass`, `RenderingPipeline`                        | `pill_rendering`, `assets/render_pass.rs`, `assets/rendering_pipeline.rs` |
+| `RenderingManager`                                       | `pill_rendering`, `rendering_manager.rs`                |
+| The PBR, simple and sky pipelines                        | `pill_rendering`, `config/`                             |
+| The default material file                                | `pill_rendering`, `res/materials/pill.pbr.material`     |
+| The shipped shaders                                      | `pill_renderer`, `res/shaders/`                         |
+| The `rendering` system                               | `pill_renderer` (the GPU module), `frame.rs`                |
+| `DebugDraw`, `DebugFrame`, the styles                       | `pill_renderer_api`, `debug_draw.rs`                               |
+| The component gizmos                                        | `pill_renderer_api`, `gizmos.rs`                                   |
 | A project with mesh and material files                   | `examples/cube/cube_rust`                                          |
 | A project that builds its material in code               | `examples/cube_no_editor/cube_no_editor_rust`                      |
 | A project with textures and emissive glow                | `examples/pills/pills_rust`                                        |
@@ -540,6 +569,6 @@ logging:
 ## Where to read next
 
 - [Assets](../concepts/assets.md): handles, guids and `.meta` files.
-- [ECS systems](../concepts/systems.md): the phases, and where `rendering` runs among them.
+- [Systems](../concepts/systems.md): the phases, and where `rendering` runs among them.
 - [Profiling](../advanced/profiling.md): measuring how long rendering takes.
 - [How rendering works](../../engine_guide/rendering/rendering.md): the renderer from the inside, for engine developers.

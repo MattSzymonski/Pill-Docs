@@ -2,7 +2,7 @@
 
 ## Summary
 
-The editor shows your project while it runs: the scene in one or more viewports, the entities and their components, the assets, and the ECS systems. It runs in development mode, so code and asset changes reload while it is open. You start it like the standalone frontend: point `PROJECT_PATH` at your project and run `pill_editor`.
+The editor shows your project while it runs: the scene in one or more viewports, the entities and their components, the assets, and the systems. It runs in development mode, so code and asset changes reload while it is open. You start it like the standalone frontend: point `PROJECT_PATH` at your project and run `pill_editor`.
 
 ## How do I run the editor?
 

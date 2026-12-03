@@ -94,18 +94,18 @@ On native targets the crate compiles to nothing: it is gated on `target_arch = "
 **Build** - `devops/tools/build_web.py` regenerates the bundle and that app crate through `devops/tools/generate_shipping_bundle.py --web`, builds them for `wasm32-unknown-unknown`, and leaves the page, `pkg/` and `assets.pillpack` in `<project>/build/web`.
 
 ```powershell
-python devops/tools/build_web.py examples/local/master_renderer_test
+python devops/tools/build_web.py examples/local/renderer_test
 # then serve <project>/build/web over HTTP and open the page
 ```
 ```cmd
-python devops/tools/build_web.py examples/local/master_renderer_test
+python devops/tools/build_web.py examples/local/renderer_test
 REM then serve <project>/build/web over HTTP and open the page
 ```
 ```bash
-python devops/tools/build_web.py examples/local/master_renderer_test
+python devops/tools/build_web.py examples/local/renderer_test
 # then serve <project>/build/web over HTTP and open the page
 ```
 
-**Suites** - `devops/tests/test_web_smoke.py` builds a project with a `res` directory and asserts in a headless WebGPU browser: the asset pack was downloaded and mounted, the first frame presented with a camera, that updates keep running (the player's `FPS |` line), that no engine error, WebGPU validation error or page exception occurred, the canvas pixels (with Pillow installed) and that a key press without a click, a wheel turn and a mouse button each reach the project.
+**Suites** - `devops/tests/test_web_smoke.py` builds a project with a `res` directory and asserts in a headless WebGPU browser: the asset pack was downloaded and mounted, the first frame presented with a camera, that updates keep running (the player's `Heartbeat` line), that no engine error, WebGPU validation error or page exception occurred, the canvas pixels (with Pillow installed) and that a key press without a click, a wheel turn and a mouse button each reach the project.
 
 See also: [Frontends](frontends.md), [`pill_standalone`](pill_standalone.md), and [Build configurations](../../other/build_configurations.md).

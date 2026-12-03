@@ -52,7 +52,7 @@ The editor reads a few development-only environment variables at startup:
 | `PILL_EDITOR_DETACHED_SCENE=1`                                 | forces scene views into separate windows instead of child windows                                       |
 | `LOCALAPPDATA=<dir>` (Windows), `XDG_STATE_HOME=<dir>` (Linux) | moves the editor's saved state (layout, preferences, keybindings, recovery) into another folder         |
 
-The hot reload switches of the development host (`PILL_HOT_RELOADING`, `PILL_FUNCTION_HOT_PATCHING`, `PILL_ASSETS_HOT_RELOADING`) apply to the editor too.
+The hot reload switches of the development host (`PILL__HOST__HOT_RELOADING`, `PILL__HOST__FUNCTION_HOT_PATCHING`, `PILL__HOST__ASSETS_HOT_RELOADING`) apply to the editor too.
 
 > **Example:** an automated run sandboxes the saved state, drives the editor from a file, and stops on its own:
 >

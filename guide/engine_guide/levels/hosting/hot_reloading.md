@@ -4,7 +4,7 @@
 
 Hot reload rebuilds one module and swaps it in while the project keeps running. Everything happens at the start of an update, and an attempt that fails at any point leaves the running project exactly as it was.
 
-This document describes reloading a whole module: an extension, or the project itself. Replacing a single `#[pill_hot]` function without reloading its module is a different operation called a **hot patch**, and it is not covered here.
+This document describes reloading a whole module: an extension, or the project itself. Replacing a single function body without reloading its module is a different operation called a **hot patch**, and it is not covered here.
 
 Each build of a module that the host loads is called a **generation**. A reload replaces the current generation with a new one, and the replaced generation is **retired**.
 
@@ -12,7 +12,7 @@ Each build of a module that the host loads is called a **generation**. A reload 
 
 | Piece              | Where it lives                      | Its job                                                             |
 | ------------------ | ----------------------------------- | ------------------------------------------------------------------- |
-| File watcher       | `watcher.rs`                        | notices saves and bumps that module's counter                       |
+| File watcher       | `watchers/shared.rs`                | notices saves and bumps that module's counter                       |
 | Module slot        | `extension.rs`, `project_module.rs` | keeps one module's current DLL, retired DLLs and registration notes |
 | Build runner       | `build_runner.rs`                   | runs cargo, cancels it on a newer save, stages the built DLL        |
 | Loader             | `native_library.rs`                 | copies the DLL to a private path, loads it, checks its ABI version  |
@@ -106,7 +106,7 @@ A component id for an ordinary Rust type is its `TypeId`. Rust computes a `TypeI
 
 | What you edit and rebuild                     | `TypeId` of `Health` |
 | --------------------------------------------- | -------------------- |
-| the body of an ECS system or other function   | the same             |
+| the body of a system or other function        | the same             |
 | a new, unrelated function or type             | the same             |
 | a field of `Health` (added, removed, changed) | **new**              |
 
@@ -122,11 +122,11 @@ So when a module registers a type, it hands the engine pointers to the few funct
 
 Moving and copying are not in it. Moving a Rust value is a plain byte copy, so the engine does that itself with `memcpy`, without any code from the module. What the function table holds depends on where the values are stored:
 
-| Where the values are stored               | What the function table holds                                                                                                                                                                                       |
-| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| a component storage column (`ColumnOps`)  | `drop_range`: run the destructors of a range of values. Beside it, `trivial_drop` (a flag, not a pointer) says the type has nothing to destroy, so the engine can skip the call.                                    |
-| an asset column (`ErasedVecStorageOps`)   | `drop_range`, as above; `up_ref` and `up_mut`: turn a stored value into a `&dyn Asset` or `&mut dyn Asset`; `take_boxed`: move one value out of the column into a `Box<dyn Asset>`                                 |
-| a resource                                | the value's destructor                                                                                                                                                                                              |
+| Where the values are stored              | What the function table holds                                                                                                                                                      |
+| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| a component storage column (`ColumnOps`) | `drop_range`: run the destructors of a range of values. Beside it, `trivial_drop` (a flag, not a pointer) says the type has nothing to destroy, so the engine can skip the call.   |
+| an asset column (`ErasedVecStorageOps`)  | `drop_range`, as above; `up_ref` and `up_mut`: turn a stored value into a `&dyn Asset` or `&mut dyn Asset`; `take_boxed`: move one value out of the column into a `Box<dyn Asset>` |
+| a resource                               | the value's destructor                                                                                                                                                             |
 
 ### What exactly is stored, and for how long?
 
@@ -167,41 +167,41 @@ These extra entries are temporary. When the old registration is retired (`retire
 
 > **Example:** you add `shield` to an ordinary `Health` component. Generation 1 registered `Health` as id A; generation 2 registers it as id B. During the swap, the factory for A still holds generation 1's function table, and the factory for B holds generation 2's. Migration reads each old `Health` through A's table, writes a new `Health` under B, and destroys the old value with generation 1's `drop_range`. Then A's registration is retired.
 
-The pass only fixes pointers the engine knows about. That is why old DLLs are kept for the rest of the run; see [Why does the host keep old DLLs loaded?](#why-does-the-host-keep-old-dlls-loaded)
+The pass only fixes pointers the engine knows about. That is why old DLLs stay loaded afterwards; see [Does the host ever release a retired DLL?](#does-the-host-ever-release-a-retired-dll)
 
 ## What happens when you save a source code file?
 
 1. **The watcher notices the save.** Each module has its own watcher on its source folder. A single save produces several file system events, so the watcher waits for the burst to stop (60 milliseconds by default, `PILL_WATCH_DEBOUNCE_MS` to change it) and treats it as one change. Files inside `target/`, `bin/` and `obj/` are ignored, as are editor temporary files such as `foo.rs~`.
 2. **The watcher bumps a counter.** This is all the watcher thread does. It never builds, loads or touches engine state, which is why any DLL can be swapped at any moment without a thread running inside it.
-3. **The next update sees the counter.** At the start of the update, before any ECS system runs, the host compares that counter with the value it last handled. A difference means "this module has an edit waiting".
+3. **The next update sees the counter.** At the start of the update, before any system runs, the host compares that counter with the value it last handled. A difference means "this module has an edit waiting".
 4. **The module is built.** Cargo runs in the engine's workspace. The built DLL is copied into a private hot-load folder so the loaded generation is never the file cargo writes.
 5. **The new DLL is loaded and checked.** It is copied to a path only this generation uses, loaded from there, and (for an extension) asked which ABI version it was compiled against. A mismatch stops the reload before the module is handed anything.
-6. **Engine state is moved over.** Only now does the host touch the running project: it removes this module's ECS systems, runs the new generation's registration, converts changed component layouts, and points stored function tables at the new DLL.
-7. **The old DLL is retired.** It stays loaded for the rest of the run, because pointers into it may still exist. See [Why does the host keep old DLLs loaded?](#why-does-the-host-keep-old-dlls-loaded).
+6. **Engine state is moved over.** Only now does the host touch the running project: it removes this module's systems, runs the new generation's registration, converts changed component layouts, and points stored function tables at the new DLL.
+7. **The old DLL is retired.** It stays loaded for the rest of the run, because pointers into it may still exist. See [Does the host ever release a retired DLL?](#does-the-host-ever-release-a-retired-dll).
 
-> **Example:** you change an ECS system in `examples/local/project_rs` and save.
+> **Example:** you change a system in `examples/local/project_rs` and save.
 >
 > 1. The watcher bumps the project's counter after the save settles.
 > 2. At the start of the next update, the host builds the project DLL.
 > 3. The new DLL is loaded from a private copy.
-> 4. The host removes the project's ECS systems, runs the new registration, and migrates any component whose layout changed.
+> 4. The host removes the project's systems, runs the new registration, and migrates any component whose layout changed.
 > 5. The next update runs the new code. The entities on screen are the same ones as before.
 
 ## In what order does the host move the engine state over?
 
 The order is fixed in `ReloadTransaction::commit` in `reload.rs`. Reordering it turns into a crash that appears two reloads later, not immediately.
 
-| Step | What it does                                                                    | What would go wrong if the step were skipped                                                                                                                         |
-| ---- | ------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1    | Copies out the old generation's serializers and resource list                   | the new registration replaces them by name, and migration would have no way to read the old bytes                                                                    |
-| 2    | Removes only this module's ECS systems                                          | the old ECS systems would keep running with code that is about to be retired                                                                                         |
-| 3    | Runs the new generation's registration                                          | nothing new would exist to run                                                                                                                                       |
-| 4    | On a failed registration: registers the old DLL again, restores its ECS systems | a broken build would take the working module down with it                                                                                                            |
-| 5    | **Frees** the components and resources the new generation no longer registers   | the values would stay in memory with no code that can read them, and freeing them later would call destructors in a released DLL                                     |
-| 6    | Re-points storage columns, resources and asset columns at the new DLL           | releasing the old DLL later would leave dangling function pointers                                                                                                   |
-| 7    | Converts changed component and resource layouts, type by type                   | the new code would read old bytes with the new struct definition                                                                                                     |
-| 8    | Frees columns whose component id no longer has a registration                   | those columns would keep calling the old DLL's code; see [`columns_without_factory`](#how-does-columns_without_factory-find-the-columns-the-re-pointing-pass-missed) |
-| 9    | Retires the old DLL into the graveyard                                          | unloading it now would break anything still holding a pointer into it                                                                                                |
+| Step | What it does                                                                          | What would go wrong if the step were skipped                                                                                                                         |
+| ---- | ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1    | Copies out the old generation's serializers and resource list                         | the new registration replaces them by name, and migration would have no way to read the old bytes                                                                    |
+| 2    | Removes only this module's systems                                                    | the old systems would keep running with code that is about to be retired                                                                                             |
+| 3    | Runs the new generation's registration                                                | nothing new would exist to run                                                                                                                                       |
+| 4    | On a failed registration: registers the old DLL again, restores its systems           | a broken build would take the working module down with it                                                                                                            |
+| 5    | **Frees** the components and resources the new generation no longer registers         | the values would stay in memory with no code that can read them, and freeing them later would call destructors in a released DLL                                     |
+| 6    | Re-points storage columns, resources and asset columns at the new DLL                 | releasing the old DLL later would leave dangling function pointers                                                                                                   |
+| 7    | Converts changed component and resource layouts, type by type                         | the new code would read old bytes with the new struct definition                                                                                                     |
+| 8    | Frees columns whose component id no longer has a registration                         | those columns would keep calling the old DLL's code; see [`columns_without_factory`](#how-does-columns_without_factory-find-the-columns-the-re-pointing-pass-missed) |
+| 9    | Retires the old DLL into the graveyard, where it stays mapped for the rest of the run | anything still holding a pointer into it keeps pointing at loaded code                                                                                               |
 
 ### Why does step 5 free data instead of keeping it?
 
@@ -232,7 +232,7 @@ For a **resource** the same idea is much smaller, because a resource is one valu
 Three rules hold for both paths.
 
 - **Types are matched by their persistence name**, never by their runtime identity, because a type whose definition changed gets a new `TypeId`.
-- **The old serializer must still be loaded.** Migration runs before the retiring DLL can be released from the graveyard; read the old bytes after that and the code is gone.
+- **The old serializer must still be loaded.** Migration runs while the retiring generation is still the loaded one; the host reads the old bytes through its code before it retires that generation.
 - **Only values that existed before the swap are converted.** Anything the new registration created already has the new layout.
 
 If no persistable component changed its layout, the whole step is skipped and the host logs `schema unchanged for all persistable component types - fast path`. That is the common case.
@@ -252,7 +252,7 @@ An asset is a value in memory, not a file. All asset values live in `AssetManage
 
 After that, both kinds are the same: the value sits in its column, and a `Handle<Mesh>` points at its slot. A file, when there is one, is only where the value came from. Nothing in a reload needs the file to still exist.
 
-> **Example:** the project builds a terrain `Mesh` in code and keeps its `Handle<Mesh>` in a component. You edit an unrelated ECS system and save. The project reloads, the mesh stays in `AssetManager`, the component keeps its handle, and the next update draws the same terrain. No file was involved at any point.
+> **Example:** the project builds a terrain `Mesh` in code and keeps its `Handle<Mesh>` in a component. You edit an unrelated system and save. The project reloads, the mesh stays in `AssetManager`, the component keeps its handle, and the next update draws the same terrain. No file was involved at any point.
 
 ### Why are some asset types reachable after a reload and others not?
 
@@ -264,12 +264,12 @@ A shared asset type declares a fixed name (`shared_name`), as the renderer's `Me
 
 Nothing is dropped and nothing is recreated. The engine has no migration for asset values, so the result depends only on which column the new code finds:
 
-| Asset type and edit                                 | The column after the reload                         | Existing values and their handles                                                                                       |
-| --------------------------------------------------- | --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| not shared, definition unchanged                    | the same column, re-pointed at the new DLL          | keep working                                                                                                            |
-| not shared, definition changed                      | a **new, empty** column under the new `TypeId`      | stay in the old column, unreachable and never freed until the process exits; handles look in the new column and return `None` |
-| shared, same size and alignment                     | the same column, re-pointed at the new DLL          | still reachable, but read with the new definition and never converted (see below)                                      |
-| shared, different size or alignment                 | refused: registration panics, the reload rolls back | untouched; the previous generation keeps running                                                                        |
+| Asset type and edit                 | The column after the reload                         | Existing values and their handles                                                                                             |
+| ----------------------------------- | --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| not shared, definition unchanged    | the same column, re-pointed at the new DLL          | keep working                                                                                                                  |
+| not shared, definition changed      | a **new, empty** column under the new `TypeId`      | stay in the old column, unreachable and never freed until the process exits; handles look in the new column and return `None` |
+| shared, same size and alignment     | the same column, re-pointed at the new DLL          | still reachable, but read with the new definition and never converted (see below)                                             |
+| shared, different size or alignment | refused: registration panics, the reload rolls back | untouched; the previous generation keeps running                                                                              |
 
 The third row needs care. For a shared asset type, the engine checks only the size and alignment of the new definition against the column. If you reorder fields or change a field's type without changing the size, the old bytes are read as the new type without any conversion, and the values are wrong.
 
@@ -316,62 +316,17 @@ There are two groups.
 - a hot patch redirect that still points at the old code,
 - an asset column of a type that no generation declares again, which keeps its old function table.
 
-> **Example:** generation 1 inserts a resource `Greeting { text: &'static str }` holding `"hello"`. The bytes of `"hello"` are inside generation 1's DLL, and the resource only stores their address. Two reloads later generation 1 is retired, and the bytes it points at belong to code the world no longer runs. The re-pointing pass did replace the resource's destructor, but it never saw the address inside the value.
+> **Example:** generation 1 inserts a resource `Greeting { text: &'static str }` holding `"hello"`. The bytes of `"hello"` are inside generation 1's DLL, and the resource only stores their address. Two reloads later, generation 1 is still mapped, so reading `Greeting.text` still gives `"hello"`.
 
-So keeping every DLL is a **safety margin, not a guarantee**. It removes the crash, not the staleness: a value that still points at the previous generation's code keeps calling that code, with whatever the new generation wrote into the bytes it reads. The safe pattern is to store owned data (`String` instead of `&'static str`) in anything that outlives a reload.
+Keeping every retired DLL is what makes that read safe. The price is memory: each reload keeps one more image mapped for the rest of the run. Storing owned data (`String` instead of `&'static str`) in anything that outlives a reload is still the better habit, because it keeps a long session's footprint small and says what the value means.
 
-### Does the host ever release a module DLL?
+### Does the host ever release a retired DLL?
 
-No. A retired DLL goes into a per-module list called the **graveyard** and stays
-mapped for the rest of the process, and the generation that is still current at
-quit stays mapped too:
+No. A retired DLL goes into a per-module list called the **graveyard** and stays mapped for the life of the process: for the project and for every extension, not only for the renderer.
 
-- **No reload releases anything.** An earlier design kept two retired
-  generations and then released the oldest one. Two crashes ended it: a project
-  image released on the third reload faulted inside `VCRUNTIME140.dll` on the
-  next one, and another run faulted inside the released image itself
-  (`native.dll_unloaded`) while the project's own `ball_physics` system was
-  running.
-- **No shutdown releases anything either.** The host used to unload every image
-  as it quit, on the reasoning that the process was ending. It is not the engine
-  alone that holds addresses into a module: the graphics library, the driver and
-  the logging registry keep state that points into the DLL that created it, and
-  they release that state while the process exits. Freeing the image first makes
-  those into a call into freed memory. The editor crashed exactly that way on
-  its quit (`pill_renderer.dll_unloaded`, `0xC0000005` at one fixed offset,
-  after every module had already been reported released).
+**Why keep it?** Because pointers into a retired image stay live far longer than the swap that retired it. Column tables, clone and drop functions, the systems, scripts, resources and asset types it declared, the shared component identities it claimed, and - for a renderer - the graphics library's own state all point into it. The alternative, releasing the image and re-pointing everything at the new generation, was tried: a project image released on its third reload faulted inside `VCRUNTIME140.dll` on the next reload, and another run faulted inside the released image itself while one of the project's own systems was running. Keeping the image costs about 5 MB per reload of a development session, and it cannot fault.
 
-The memory is reclaimed by the operating system when the process ends, so the
-only cost is memory in a session that is still running.
-
-| Module             | DLLs kept                | Why                                                        |
-| ------------------ | ------------------------ | ---------------------------------------------------------- |
-| Project            | every generation         | pointers into any of them may survive any later reload      |
-| Extension          | every generation         | same rule, tracked separately per module                    |
-| The current one    | until the process ends   | the same pointers survive the quit, including the driver's  |
-
-### How much memory does that cost?
-
-One whole DLL per reload of that module. Roughly the size of the file, because
-the operating system maps the file into the host's memory:
-
-| Module (example)               | Approximate size of one generation |
-| ------------------------------ | ---------------------------------- |
-| a small extension              | a few MB                           |
-| the renderer module, debug     | about 20 MB                        |
-| the renderer module, optimized | about 11 MB                        |
-
-Windows and Linux read pages of a mapped DLL into physical memory only when they
-are used, so the physical memory cost is usually lower than the file size. The
-address space, the DLL's own static data and its private copy on disk are kept in
-full. Over a long session this adds up: fifty reloads of a 20 MB module keep up
-to 1 GB of DLLs mapped - which is why a development host is restarted now and
-then rather than kept running for days.
-
-The private copies on disk do not accumulate forever: the copy a module is
-loaded from cannot be deleted while it is mapped, so each start of a host
-removes the staging folder of a process that is gone, after an hour in which
-nothing wrote to it.
+**What is the cost over a long session?** One mapped image per reload of each module. A small extension adds a few MB each time; the renderer module adds about 20 MB in a debug build. Windows and Linux read the pages into physical memory only as they are used, so the physical cost is usually lower than the file sizes suggest. Restarting the host reclaims all of it.
 
 ## What is a storage column, and why does it need a function table?
 
@@ -414,7 +369,9 @@ Such a column appears only after a type got a new id **and** its old registratio
 > 4. If an archetype still stores a column for A at this point, for example because migration skipped an entity, that column has no factory, and `columns_without_factory` returns 1.
 > 5. Step 8 (`drop_columns_without_factory`) removes the old `Health` from those entities. That destroys the values through the column's own function table, which points into generation 1, and generation 1 is still loaded at that moment.
 
-The reload uses the same count twice: as the cleanup in step 8, and as the check before the graveyard releases a retired DLL.
+The reload reads that count once, right after migration, and drops those columns through the function table of the generation that created them while that generation is still loaded.
+
+> **Example:** a value's drop function is the one example the sweep cannot see from the outside. When generation 1's `Health` column is dropped, its destructor runs from generation 1's code, and generation 1 is mapped.
 
 ## What is the ABI version, and what does it catch?
 
@@ -461,7 +418,7 @@ At start-up the host reads the module list once and, for each entry, keeps an `E
 
 So a replacement is decided by **position and ownership**, not by inspecting the DLL. Slot 2's watcher fires, slot 2 runs its own build command, takes the built DLL from the path its own configuration names, loads it, and puts it in its own `current_library` field. Nothing compares names or versions of files, and one module cannot replace another by accident.
 
-The **owner tag** comes from the same start-up list. `extension_owner(index)` turns the load-order index into a `SystemOwner`, and the slot keeps that value for its whole life. A reload does not recompute it, so the new generation's ECS systems land under the same owner as the old ones, and clearing that owner removes exactly that module's ECS systems.
+The **owner tag** comes from the same start-up list. `extension_owner(index)` turns the load-order index into a `SystemOwner`, and the slot keeps that value for its whole life. A reload does not recompute it, so the new generation's systems land under the same owner as the old ones, and clearing that owner removes exactly that module's systems.
 
 | Question                                | Answer                                                                       |
 | --------------------------------------- | ---------------------------------------------------------------------------- |
@@ -474,16 +431,16 @@ The **owner tag** comes from the same start-up list. `extension_owner(index)` tu
 
 It depends on how far the attempt got, and in every case the previous generation keeps running.
 
-| Failure point              | What the host does                                                                               |
-| -------------------------- | ------------------------------------------------------------------------------------------------ |
-| The build fails            | logs the compiler output, queues a notice for the editor, changes nothing                        |
-| The DLL cannot be loaded   | reports the missing import or engine-version mismatch it found, changes nothing                  |
-| The ABI version differs    | refuses the new DLL before handing it any engine pointer                                         |
-| The new registration fails | registers the old DLL again, restores its ECS systems, frees what the failed attempt left behind |
+| Failure point              | What the host does                                                                           |
+| -------------------------- | -------------------------------------------------------------------------------------------- |
+| The build fails            | logs the compiler output, queues a notice for the editor, changes nothing                    |
+| The DLL cannot be loaded   | reports the missing import or engine-version mismatch it found, changes nothing              |
+| The ABI version differs    | refuses the new DLL before handing it any engine pointer                                     |
+| The new registration fails | registers the old DLL again, restores its systems, frees what the failed attempt left behind |
 
-The last case is the interesting one. Registration is supposed to be idempotent, so the host simply runs the old DLL's registration a second time and gets its ECS systems back. Anything the failed attempt managed to register is freed while the failed DLL is still loaded, because those destructors point into it. The failed DLL itself is retired rather than unloaded, for the same reason as always.
+The last case is the interesting one. Registration is supposed to be idempotent, so the host simply runs the old DLL's registration a second time and gets its systems back. Anything the failed attempt managed to register is freed while the failed DLL is still loaded, because those destructors point into it. The failed DLL itself is retired rather than unloaded, for the same reason as always.
 
-> **Example:** you save a project that calls a function that no longer exists. Cargo fails, so the host stops before the swap. The project keeps running the previous DLL, the compiler text appears in the editor's Problems panel, and the ECS systems never notice anything happened.
+> **Example:** you save a project that calls a function that no longer exists. Cargo fails, so the host stops before the swap. The project keeps running the previous DLL, the compiler text appears in the editor's Problems panel, and the systems never notice anything happened.
 
 ## What if you save again during a build?
 
@@ -532,9 +489,9 @@ Two kinds of dependency are not followed:
 - **An extension that depends on another extension.** If extension B links extension A's crate and A reloads, B is not rebuilt. B keeps running the copy of A it was built with until B's own sources change. The only extension-to-extension cascades are the editor crate and the renderer GPU module from the table above.
 - **A dependency of a dependency of the project.** The host checks only the dependencies listed in the project's own `Cargo.toml`. If the project depends on B, and B depends on A, a reload of A does not rebuild the project.
 
-> **Example:** suppose an extension `pill_vehicles` links `pill_spline` to follow roads. You change how `pill_spline` evaluates a curve and save. `pill_spline`'s own DLL reloads, and its own ECS systems use the new code. `pill_vehicles` is not rebuilt, so its DLL still evaluates curves with the old code. Saving any file in `pill_vehicles` rebuilds it against the new `pill_spline`.
+> **Example:** suppose an extension `pill_vehicles` links `pill_spline` to follow roads. You change how `pill_spline` evaluates a curve and save. `pill_spline`'s own DLL reloads, and its own systems use the new code. `pill_vehicles` is not rebuilt, so its DLL still evaluates curves with the old code. Saving any file in `pill_vehicles` rebuilds it against the new `pill_spline`.
 
-One rule still protects the data in this situation. If the reload changed the layout of a component that B also registers, B's ECS systems are paused until B is rebuilt; see [Why does reloading one module not disturb the others?](#why-does-reloading-one-module-not-disturb-the-others).
+One rule still protects the data in this situation. If the reload changed the layout of a component that B also registers, B's systems are paused until B is rebuilt; see [Why does reloading one module not disturb the others?](#why-does-reloading-one-module-not-disturb-the-others).
 
 ### Why are cascades tracked apart from source edits?
 
@@ -542,16 +499,16 @@ Cascades are tracked separately from source edits: a flag on each extension slot
 
 ## Why does reloading one module not disturb the others?
 
-Because every module registers its ECS systems under its own **owner** tag, and a reload removes ECS systems by that tag only. The project owns the scheduler outright, so it registers with no tag at all.
+Because every module registers its systems under its own **owner** tag, and a reload removes systems by that tag only. The project owns the scheduler outright, so it registers with no tag at all.
 
-| Subject   | Registers under               | A reload removes                  |
-| --------- | ----------------------------- | --------------------------------- |
-| Project   | no scope, the project owns it | the project's ECS systems only    |
-| Extension | `extension_owner(index)`      | that extension's ECS systems only |
+| Subject   | Registers under               | A reload removes              |
+| --------- | ----------------------------- | ----------------------------- |
+| Project   | no scope, the project owns it | the project's systems only    |
+| Extension | `extension_owner(index)`      | that extension's systems only |
 
-A second rule covers the data side. **A module built against an old component layout is paused.** If a reload changes the layout of a shared component, every other module that registered it is still running code compiled against the old layout. The host switches those ECS systems off until they have been rebuilt, then switches them back on.
+A second rule covers the data side. **A module built against an old component layout is paused.** If a reload changes the layout of a shared component, every other module that registered it is still running code compiled against the old layout. The host switches those systems off until they have been rebuilt, then switches them back on.
 
-> **Example:** the project and an extension both declare `Transform`. You add a field to it and reload the project. The extension's ECS systems are suspended, because its queries were compiled against the old `Transform`. They come back the next time that extension is rebuilt, which the host logs as `systems resumed`.
+> **Example:** the project and an extension both declare `Transform`. You add a field to it and reload the project. The extension's systems are suspended, because its queries were compiled against the old `Transform`. They come back the next time that extension is rebuilt, which the host logs as `systems resumed`.
 
 ## How is a C# project different?
 
@@ -570,34 +527,34 @@ Everything the project has built up. That is the point of the operation.
 - **Asset values** stay in memory, whether they were loaded from a file or created in code. The new code can still reach them unless the asset type is not shared and its definition changed; then the type starts with a new, empty column. See [What happens to assets during a reload?](#what-happens-to-assets-during-a-reload)
 - **The engine itself** stays, because it lives in `pill_engine_core`, a shared library that is never reloaded.
 
-What changes is the code: the module's ECS systems and its registered types are replaced.
+What changes is the code: the module's systems and its registered types are replaced.
 
 ## What are the limits?
 
 - **Host and modules must agree on the dependency graph.** If a module was built with a different set of Cargo features than the host, the shared engine libraries export different symbol names and the module fails to load.
 - **A reload costs a build.** Even a one-line change recompiles the module and links it. The hot patch path exists to avoid this for single function bodies.
 - **A plain type cannot be migrated.** Only persistable components and resources have serializers and a schema hash.
-- **Pointers inside values are not tracked.** A `&'static str`, a trait object or a function pointer stored in a value still points into the DLL that created it. It dangles once the graveyard releases that DLL.
+- **Pointers inside values are not tracked.** A `&'static str`, a trait object or a function pointer stored in a value points into the DLL that created it. That DLL stays mapped, so the pointer keeps working, but the image stays in memory for the rest of the run.
 - **Dependencies are followed only one level, and only from the project.** An extension that links another extension is not rebuilt when that extension reloads.
 - **Shaders and asset files are not modules.** They have their own watchers and are delivered at the same point in the update, without any DLL swapping.
 
 ## Where is this in the code?
 
-| What                                          | Where                                                                                |
-| --------------------------------------------- | ------------------------------------------------------------------------------------ |
-| Choosing what to reload each update           | `runtime.rs`, `run_reload_steps`                                                     |
-| One module's state and its reload entry point | `extension.rs`, `ExtensionSlot`                                                      |
-| The project's equivalent                      | `project_module.rs`, `LoadedProject`                                                 |
-| The ordered swap                              | `reload.rs`, `ReloadTransaction::commit`                                             |
-| Graveyard limit and postponed releases        | `reload.rs`, `retire_library`, `MAX_GRAVEYARD_GENERATIONS`, `MAX_DEFERRED_EVICTIONS` |
-| Build, cancellation and staging               | `build_runner.rs`, `build_extension` / `run_build_command`                           |
-| Copy, load and ABI check                      | `native_library.rs`, `NativeLibrary::load_copy`, `check_module_abi`                  |
-| Watching source folders                       | `watcher.rs`, `spawn_source_watcher`                                                 |
-| Project dependency check for cascades         | `config.rs`, `project_depends_on_crate`                                              |
-| Persistable serializers and schema hashes     | `pill_engine_core`, `persistence/registry.rs`                                        |
-| Migration of components and resources         | `pill_engine_core`, `persistence/migration.rs` and `persistence/resources.rs`        |
-| Column re-pointing and orphaned columns       | `pill_engine_core`, `world/components.rs`                                            |
-| Resource and asset re-pointing                | `pill_engine_core`, `world/resources.rs`, `asset.rs` (`AssetManager`)                |
-| ABI version constant                          | `pill_engine::module_abi::MODULE_ABI_VERSION`                                        |
+| What                                          | Where                                                                                               |
+| --------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| Choosing what to reload each update           | `runtime.rs`, `run_reload_steps`                                                                    |
+| One module's state and its reload entry point | `extension.rs`, `ExtensionSlot`                                                                     |
+| The project's equivalent                      | `project_module.rs`, `LoadedProject`                                                                |
+| The ordered swap                              | `reload.rs`, `ReloadTransaction::commit`                                                            |
+| Retired generations kept mapped               | `reload.rs`, `retire_library`                                                                       |
+| Build, cancellation and staging               | `build_runner.rs`, `build_extension` / `run_build_command`                                          |
+| Copy, load and ABI check                      | `native_library.rs`, `NativeLibrary::load_copy`, `check_module_abi`                                 |
+| Watching source folders                       | `watchers/shared.rs`, `spawn_source_watcher`                                                        |
+| Project dependency check for cascades         | `config.rs`, `project_depends_on_crate`                                                             |
+| Persistable serializers and schema hashes     | `pill_engine_core`, `persistence/registry.rs`                                                       |
+| Migration of components and resources         | `pill_engine_core`, `hot_reload/persistence/migration.rs` and `hot_reload/persistence/resources.rs` |
+| Column re-pointing and orphaned columns       | `pill_engine_core`, `ecs/world/components.rs`                                                       |
+| Resource and asset re-pointing                | `pill_engine_core`, `ecs/world/resources.rs`, `asset.rs` (`AssetManager`)                           |
+| ABI version constant                          | `pill_engine::module_abi::MODULE_ABI_VERSION`                                                       |
 
 The log lines the test suites match on are `extension hot reload complete` for an extension and `hot reload complete` for the project, each followed by an analytics line with the build, stage, load, init and migration times.

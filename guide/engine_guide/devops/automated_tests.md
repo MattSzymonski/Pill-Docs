@@ -185,7 +185,7 @@ Besides the suites in `devops/tests`, the gate runs `cargo fmt`, clippy in four 
 | `test_asset_metadata.py`           | no orphaned `.meta` files and no duplicate asset guids                                      |
 | `test_keycode_mirror.py`           | the C# `KeyCode` mirror matches the engine's key table                                      |
 | `test_example_discovery.py`        | the rule that finds extension examples                                                      |
-| `test_shipping_bundle_roots.py`    | a shipping bundle packs every linked module's `res` and `shader_sources`                    |
+| `test_shipping_bundle_roots.py`    | a shipping bundle packs every linked module's `res`, shader tree included                    |
 
 **Host tier** - a real development host:
 
@@ -196,10 +196,10 @@ Besides the suites in `devops/tests`, the gate runs `cargo fmt`, clippy in four 
 | `test_hot_patch_coverage.py`           | a body-only edit in every loaded crate is patched in place instead of reloaded          |
 | `test_patch_bookkeeping.py`            | a failed reload keeps the patch records, so a rollback still works                      |
 | `test_reload_edit_during_build.py`     | a save made during a build wins                                                         |
-| `test_host_switches.py`                | each `PILL_*_HOT_*` switch turns off exactly one watcher                                |
+| `test_host_switches.py`                | each `host.*` switch turns off exactly one watcher                                        |
 | `test_shared_component_identity.py`    | a type linked by two DLLs shares one registration with `#[pill(shared)]`                |
 | `test_resource_layout_fingerprint.py`  | a resource survives unrelated edits and is rebuilt when its layout file changes         |
-| `test_manager_settings.py`             | settings assets are written from defaults, applied live, and refused safely             |
+| `test_manager_settings.py`             | a manager's declared settings are applied live, kept across a reload, and refused safely |
 | `test_module_resource_assert.py`       | a missing required module resource stops the host with the module and path              |
 | `test_hot_reload_assets.py`            | `.meta` edits, broken and restored images, moved files and material edits reimport live |
 | `test_shader_recompile.py`             | an `.hlsl` edit is re-cooked and rebuilt on the GPU                                     |
@@ -268,7 +268,7 @@ The recorded history shows the suites are not perfectly stable. Across recent ru
 
 ## What do they cover, and what not?
 
-**Covered well:** hot reload and hot patching of Rust projects and extensions, schema migration, shared type identity across DLLs, resource survival, the hot-reload switches, asset reimport, shader recompiling, settings assets, the theme pipeline, the C# bridge and C# hot reload, the egui editor's main workflows, shipping and browser builds starting and running, and the build rules (renderer boundaries, engine layout, feature agreement, export counts).
+**Covered well:** hot reload and hot patching of Rust projects and extensions, schema migration, shared type identity across DLLs, resource survival, the hot-reload switches, asset reimport, shader recompiling, a manager's declared settings, the theme pipeline, the C# bridge and C# hot reload, the egui editor's main workflows, shipping and browser builds starting and running, and the build rules (renderer boundaries, engine layout, feature agreement, export counts).
 
 **Covered by other checks in the gate:** the Rust unit and doc tests, which `verify.py` runs in a default, a development, a shipping-engine and a metrics lane, plus clippy in four build configurations.
 

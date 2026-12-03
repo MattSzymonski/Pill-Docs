@@ -2,7 +2,7 @@
 
 ## Summary
 
-Profiling shows where each update spends its time: which ECS systems are slow, how long the engine's own work takes, and how long the GPU spends on each render pass. Pill sends this information to the Tracy profiler. You turn it on with a Cargo feature, start your project, and connect Tracy while the project runs.
+Profiling shows where each update spends its time: which systems are slow, how long the engine's own work takes, and how long the GPU spends on each render pass. Pill sends this information to the Tracy profiler. You turn it on with a Cargo feature, start your project, and connect Tracy while the project runs.
 
 ## At a glance
 
@@ -52,7 +52,7 @@ Build and start the project with the `profiling` feature, then connect Tracy to 
 
 Tracy starts showing data at once. You can connect, disconnect and connect again while the project keeps running.
 
-> **Example:** your project drops to 20 updates per second after you add a new ECS system. You start it with `profiling`, connect Tracy, and open the timeline. One zone named `system: wave_contribution` takes 40 ms in every update, while the others take under 1 ms. That ECS system is the one to look at.
+> **Example:** your project drops to 20 updates per second after you add a new system. You start it with `profiling`, connect Tracy, and open the timeline. One zone named `system: wave_contribution` takes 40 ms in every update, while the others take under 1 ms. That system is the one to look at.
 
 Hot reload and hot patch keep working while you profile. The host passes its own engine features to every module it builds, so a reloaded module reports to the same Tracy connection.
 
@@ -97,13 +97,13 @@ Tracy shows each update as one **frame**: Tracy's name for one pass of the main 
 | ------------------------------------------ | -------------------------------------------------------------- | ------------------------------------------------------------ |
 | One frame per update                       | the frame graph at the top                                     | how long every update took, and which ones were slow         |
 | `frame`                                    | a zone on the main thread                                      | the whole update, with the entity count in its details       |
-| `system: <name>`                           | a zone per ECS system, **blue** for your project's ECS systems | how long each ECS system ran                                 |
+| `system: <name>`                           | a zone per system, **blue** for your project's systems | how long each system ran                                 |
 | `scripts`, `commands`                      | extra frame sets                                               | the script step and the deferred-command step of each update |
 | `entity_count`, `frame_time_us` and others | plots                                                          | numbers over time: entities, archetypes, frame time          |
-| `parallel_utilization_pct`                 | a plot                                                         | how much of the thread pool the ECS systems kept busy        |
+| `parallel_utilization_pct`                 | a plot                                                         | how much of the thread pool the systems kept busy        |
 | `GPU`                                      | a GPU timeline (with `PILL_GPU_PROFILE=1`)                     | how long each render pass took on the GPU                    |
 
-Click a zone to see its details. Some zones carry extra text, such as the time an ECS system last ran.
+Click a zone to see its details. Some zones carry extra text, such as the time a system last ran.
 
 ## Where do I see timings without Tracy?
 
@@ -182,7 +182,7 @@ fn rebuild_navigation_grid(level: &Level) -> NavigationGrid {
 }
 ```
 
-Tracy shows `mark blocked cells` nested inside `rebuild navigation grid`, so you see how much of the function that loop takes. The same works in any function: an ECS system, a helper it calls, or code that runs at start-up.
+Tracy shows `mark blocked cells` nested inside `rebuild navigation grid`, so you see how much of the function that loop takes. The same works in any function: a system, a helper it calls, or code that runs at start-up.
 
 Bind the zone to a named variable such as `_zone`. If you write `let _ = profile_scope!(...)`, Rust drops the zone at once and Tracy shows a zone of almost zero length.
 
@@ -286,7 +286,7 @@ The first build in this profile compiles everything again, so it takes a while.
 - `modules/engine/pill_engine_core/src/frame_breakdown.rs` - the console frame breakdown's accumulator and block.
 - `modules/frontends/pill_standalone/Cargo.toml` - the `profiling`, `profiling-fine` and `metrics` features.
 - `modules/editor/pill_editor/Cargo.toml` - the editor's `profiling` and `profiling-fine` features, and its UI zones in `src/runner/`, `src/overlay.rs` and the shell crate's `shell.rs`.
-- `modules/extensions/pill_master_renderer/modules/runtime/gpu/src/profiler.rs` - GPU measurements and the `GPU` timeline.
+- `modules/extensions/rendering/pill_renderer/modules/runtime/src/profiler.rs` - GPU measurements and the `GPU` timeline.
 - [Profiling inside the engine](../../engine_guide/other/profiling.md) - how profiling works inside the engine.
 
 ## Which Tracy version do I need?

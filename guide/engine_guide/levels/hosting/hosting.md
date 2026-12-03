@@ -22,7 +22,7 @@ The player has its own document: [`pill_player`](pill_player.md). This one cover
 │ development host  (development mode)    │  builds, loads, reloads
 │  ┌───────────────────────────────────┐  │
 │  │ player   (every mode)             │  │  owns the engine,
-│  │   engine: world, ECS systems, …   │  │  runs every update
+│  │   engine: world, systems, …       │  │  runs every update
 │  └───────────────────────────────────┘  │
 └─────────────────────────────────────────┘
 ```
@@ -43,7 +43,7 @@ Without the split, shipping builds would either carry the development tooling or
 
 The player owns the engine and runs the project one update at a time. In code it lives in `pill_player`, and its two main types are `Runtime` (headless) and `RenderingRuntime` (with a renderer).
 
-Each update, it runs the project's ECS systems, applies the changes they queued (such as spawning or removing entities), reports any failure, and records how long the update took.
+Each update, it runs the project's systems, applies the changes they queued (such as spawning or removing entities), reports any failure, and records how long the update took.
 
 It also:
 
@@ -72,7 +72,7 @@ When the host starts, it builds and loads everything the project needs, then sta
 > 1. reads `project_settings.yaml` to find the project's extensions and renderer
 > 2. generates a small wrapper crate for the project and for each extension inside the engine's workspace (why this matters is explained in [How is the engine linked?](modules_linking_in_pill.md))
 > 3. builds each of them into a DLL, starting with the renderer's data crate
-> 4. loads the DLLs, and each one registers its components, resources and ECS systems with the engine
+> 4. loads the DLLs, and each one registers its components, resources and systems with the engine
 > 5. starts watching the source files, the asset folder and, in windowed runs, the shaders
 
 ### What happens every update?
@@ -80,15 +80,15 @@ When the host starts, it builds and loads everything the project needs, then sta
 Every update, the host first applies any pending changes, then lets the player run the project.
 
 1. **Reload phase.** The host applies everything that finished since the last update: rebuilt extensions and project, hot patches, a rebuilt C# assembly and edited assets.
-2. **Renderer reload** (windowed only). If the renderer's data changed, the renderer module reloads now. It comes after the data it draws has reloaded, and before any ECS system reads that data.
+2. **Renderer reload** (windowed only). If the renderer's data changed, the renderer module reloads now. It comes after the data it draws has reloaded, and before any system reads that data.
 3. **Update phase.** The wrapped player runs the project, exactly as it would in shipping mode.
 
-Doing all reloading at the start of an update means no ECS system ever runs halfway through a swap.
+Doing all reloading at the start of an update means no system ever runs halfway through a swap.
 
 > **Example:** you change a function in `examples/my_project` and save.
 >
 > 1. The file watcher notices the change.
-> 2. The host decides how to apply it. A change to a function body marked `#[pill_hot]` can be a **hot patch**. Anything bigger needs a **hot reload** of the project.
+> 2. The host decides how to apply it. A change to a function body can be a **hot patch**. Anything bigger needs a **hot reload** of the project.
 > 3. For a hot reload, the host rebuilds the project's DLL.
 > 4. At the start of the next update, the host converts any changed components to their new layout, unloads the old DLL and loads the new one.
 > 5. The player runs the update with the new code. The entities on screen are the same as before.
@@ -119,15 +119,76 @@ The host adds the C# tooling on top: it generates the C# versions of the engine'
 
 ## Configuration
 
-**Running the host:** the host takes the project from the `PROJECT_PATH` environment variable, and the project's extensions and renderer from its `project_settings.yaml`. There is no other host configuration.
+**Running the host:** `PROJECT_PATH` names the project folder, and everything else comes from that folder's
+`project_settings.yaml`. There is no other host configuration.
+
+**What is in the file?** The project's identity, the modules it turns on, and three entries that configure the
+rest of the run: `host:`, `engine:` and `editor:`.
 
 ```yaml
 # project_settings.yaml
+name: "Arcade"                 # identity, not a setting
+build_binary_name: "Arcade"
+
 modules:
-  - "pill_spline"
-  - "pill_audio"
-renderer: pill_master_renderer   # the default; "none" for no renderer
+  pill_spline:
+    enabled: true
+  pill_physics:
+    enabled: true
+  pill_rendering:
+    enabled: true
+  pill_renderer:
+    enabled: true
+    build:
+      ray_tracing: true        # a cargo feature the manifest declares
+
+host:
+  renderer: pill_renderer      # empty: follow the modules the project enables
+
+engine:
+  startup_scene: "scenes/level_1.scene"
+
+editor:
+  theme: "editor/editor.theme"
 ```
+
+**Why is `modules:` a mapping?** Because an entry is a group of settings, not only a name. A listed module runs
+only when its entry says `enabled: true`. A module the file lists without that line, or does not list at all,
+stays off; a module that is off has its runtime settings left unchecked, which the host reports once.
+
+> **Example:** a project lists `pill_physics` without `enabled: true`. Physics never runs, and a typo under
+> `modules.pill_physics.*` is not reported, because nothing reads those settings.
+
+**What does `host.renderer` do?** It names the renderer this run draws with, or `none`. When the key is empty - the
+default - the run uses the one renderer among the modules the project enabled: a module whose manifest declares a
+data crate through `renderer_data`. No such module means no renderer, and two means the run stops and names both.
+A renderer named outright has to be enabled, and so does the data crate it names.
+
+**Which value wins when several layers set the same thing?** Four layers are read in this order, and the last
+one that mentions a value decides it:
+
+1. The default the module or the engine declared.
+2. `project_settings.yaml`, committed with the project.
+3. `project_settings.local.yaml`, beside it - the same shape, read over the project file, and never committed.
+4. The environment: `PILL__<ENTRY>__<GROUP>__<KEY>`, or `PILL__<ENTRY>__<KEY>` for a key that has no group.
+
+> **Example:** gravity is declared with a default of `-9.81`, the project file sets `gravity_y: -4.0`, the local
+> file sets `gravity_y: -1.6`, and `PILL__PILL_PHYSICS__PHYSICS__GRAVITY_Y=0` is set. The run uses `0` and logs
+> that the environment supplied it.
+
+**When does a change apply?** The host watches both files. When either one changes, it reads them again and
+applies the new values to the managers that are already running; an edit therefore does not need a restart.
+
+**What happens to a key nothing declares?** The host warns, and the run continues. The warning names the entry
+or key and suggests the closest declared one. With `host.strict_settings: true`, the same problems stop the run
+with a configuration error instead.
+
+> **Example:** `modules.pill_physics.physics.gravityy: -9.81` is reported as an unknown key with `gravity_y` as
+> the suggestion, and physics keeps the declared default.
+
+**How does a project-specific override reach a shipped build?** It does not, unless the build is asked to pack
+it: `run_pill.py --shipping --local_project_settings` and `build_shipping.py --local_project_settings` include
+`project_settings.local.yaml` in the bundle. Without the flag the file is a development-time document only.
 
 **Code:**
 
@@ -137,5 +198,9 @@ renderer: pill_master_renderer   # the default; "none" for no renderer
 - `modules/hosting/pill_development_host/src/runtime.rs`: `DevHost`, `RenderingHost`, `setup` and the per-update phases.
 - `modules/hosting/pill_development_host/src/reload.rs`: how a reload is applied, and what happens when it fails.
 - `modules/hosting/pill_development_host/src/hot_patch/`: hot patching.
-- `modules/hosting/pill_development_host/src/config.rs`: reading the project and its settings.
+- `modules/hosting/pill_development_host/src/config.rs`: reading the project and its extensions.
+- `modules/hosting/pill_development_host/src/project_settings.rs`: the `host`, `engine` and `editor` entries,
+  and reading the project's two settings files.
+- `modules/engine/pill_engine_core/src/settings/project.rs`: the resolution order, the diagnostics and
+  `register_settings`.
 - `modules/hosting/pill_hot_scan/`: the source scanner.

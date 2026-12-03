@@ -9,7 +9,7 @@ A module is one separately compiled piece of Pill or of the project. In developm
 | Question                              | Answer                                                                                                  |
 | ------------------------------------- | ------------------------------------------------------------------------------------------------------- |
 | What is a module in code?             | A Rust crate (a plain library) or a C# project.                                                         |
-| Which modules does a run load?        | The project, the extensions listed under `modules:` in `project_settings.yaml`, and the renderer's data crate. |
+| Which modules does a run load?        | The project, the extensions enabled under `modules:` in `project_settings.yaml`, and the renderer's data crate. |
 | What gets loaded in development mode? | One DLL per module, built from a small wrapper crate the host generates.                                |
 | What do all modules share?            | The engine core (`pill_core`, `pill_engine_core`): one copy in the process, so one world, one asset store, one logger. |
 | What does each module keep for itself?| Its own code and its own registries: the lists of what it declared.                                     |
@@ -59,7 +59,7 @@ modules/extensions/pill_physics/
     host_module_pill_physics/
 ```
 
-The module's crate defines what the module adds to the engine: components such as `RigidBodyComponent`, resources such as `PhysicsManager`, ECS systems, asset types and settings. It talks to the engine only through `pill_engine`, the crate every module uses to reach the engine.
+The module's crate defines what the module adds to the engine: components such as `RigidBodyComponent`, resources such as `PhysicsManager`, systems, asset types and settings. It talks to the engine only through `pill_engine`, the crate every module uses to reach the engine.
 
 The crate root carries one attribute. It sits on the module's one-time `init` function and names its `register` function:
 
@@ -70,7 +70,7 @@ pub fn init(engine: &mut Engine) -> u32 { /* ... */ }
 pub fn register(engine: &mut Engine) -> u32 { /* ... */ }
 ```
 
-Everything else is declared where it is defined: `#[system]` on an ECS system, `#[resource]` on a resource, `#[asset]` on an asset type. A module never lists them by hand. Each declaration adds itself to one of the module's registries, and the module's entry point registers everything in those registries when the module loads.
+Everything else is declared where it is defined: `#[system]` on a system, `#[resource]` on a resource, `#[asset]` on an asset type. A module never lists them by hand. Each declaration adds itself to one of the module's registries, and the module's entry point registers everything in those registries when the module loads.
 
 The project follows the same pattern with `#[pill_project(register = ...)]` instead of `#[pill_module]`.
 
@@ -107,18 +107,22 @@ Sharing the engine core has a cost: the host and every module must be built with
 
 ## Which modules does a run load?
 
-A run loads the project and the extensions the project asks for in its `project_settings.yaml`:
+A run loads the project and the extensions the project turns on in its `project_settings.yaml`:
 
 ```yaml
 modules:
-  - "pill_spline"
-  - "pill_physics"
+  pill_spline:
+    enabled: true
+  pill_physics:
+    enabled: true
 ```
+
+An entry is off unless it says `enabled: true`.
 
 A few modules are added automatically:
 
-- **The renderer's data crate** (`pill_master_renderer_data`) loads first in every run, including headless ones. It holds the renderer's components, asset types and shaders, so a headless project can still use them.
-- **The renderer's GPU module** (`pill_master_renderer`) loads only in a windowed run. It is the only module that talks to the GPU.
+- **The renderer's data crate** (`pill_rendering`) loads first in every run, including headless ones. It holds the renderer's components, asset types and shaders, so a headless project can still use them.
+- **The renderer's GPU module** (`pill_renderer`) loads only in a windowed run. It is the only module that talks to the GPU.
 - **Editor crates** (`<extension>_editor`) load only in the editor, after their extension.
 
 ## What happens when a module loads?
@@ -127,11 +131,11 @@ When the host starts, it builds every module's wrapper crate in one Cargo invoca
 
 1. **Copy the DLL to a path of its own.** The host hard-links (or copies) the built DLL to a path used only by this load. Cargo can then overwrite the build output on the next rebuild while this copy stays loaded.
 2. **Open and check it.** The host loads the DLL, checks that it has the functions it must have, and reads its ABI version. A DLL built against an incompatible engine is refused before any of its code runs.
-3. **Register everything it declared.** The host calls the module's `pill_module_init`. Inside the module, `pill_engine` first registers every component, ECS system, resource and asset type in the module's registries. Then it runs the module's `register` function. On the module's very first load only, it also runs the one-time `init`.
-4. **Tag its ECS systems.** Each module gets a `SystemOwner`, and every ECS system it registers is tagged with it. The host can later remove exactly that module's ECS systems without touching anyone else's.
+3. **Register everything it declared.** The host calls the module's `pill_module_init`. Inside the module, `pill_engine` first registers every component, system, resource and asset type in the module's registries. Then it runs the module's `register` function. On the module's very first load only, it also runs the one-time `init`.
+4. **Tag its systems.** Each module gets a `SystemOwner`, and every system it registers is tagged with it. The host can later remove exactly that module's systems without touching anyone else's.
 5. **Mount its assets.** If the module ships a `res` folder, the host mounts it read-only into the asset store. Every file the module names must exist; a missing one stops the host with the module and the path.
 
-From then on, the module's ECS systems run every update in the one shared scheduler, ordered among the project's ECS systems by their declared `order`.
+From then on, the module's systems run every update in the one shared scheduler, ordered among the project's systems by their declared `order`.
 
 ## What is the difference between `register` and `init`?
 
@@ -158,20 +162,20 @@ Each module has its own source watcher. When you save a file in `pill_physics`, 
    - drops the components and resources the new version no longer declares, using the old version's code, which is still loaded;
    - re-points everything that survives at the new version's code;
    - migrates data whose layout changed;
-   - replaces the module's old ECS systems with its new ones.
-4. **Keeps the old DLL loaded for a while.** Some pointers into the old code may still be in use, so the old DLL goes into a **graveyard** of retired DLLs instead of being unloaded at once. The host keeps at most two retired versions per module and unloads older ones once nothing points into them.
+   - replaces the module's old systems with its new ones.
+4. **Keeps the old DLL loaded for good.** Pointers into the old code stay in use far longer than the swap itself, so the old DLL goes into a **graveyard** of retired DLLs and is never unloaded. Later reloads add to that list; the next start clears it.
 
-> **Example:** you change the body of a physics ECS system and save. Within a few seconds the host logs that `pill_physics` was rebuilt and reloaded. The project's ECS systems and the other extensions are not touched, the world keeps all its entities, and the next update already runs the new physics code.
+> **Example:** you change the body of a physics system and save. Within a few seconds the host logs that `pill_physics` was rebuilt and reloaded. The project's systems and the other extensions are not touched, the world keeps all its entities, and the next update already runs the new physics code.
 
 The order of the steps in point 3 is important: the old version's code must still be loaded while its data is dropped and re-pointed. Changing that order leads to calls into unloaded code, and the crash often shows up only a few reloads later. The full sequence is in [hot_reloading.md](hosting/hot_reloading.md#in-what-order-does-the-host-move-the-engine-state-over).
 
-A smaller edit can skip the whole reload. If you change only the body of a function marked `#[pill_hot]`, the host replaces just that function in place. This is a **hot patch**, described in [hot_function_patching.md](hosting/hot_function_patching.md).
+A smaller edit can skip the whole reload. If you change only the body of a function, the host replaces just that function in place. This is a **hot patch**, described in [hot_function_patching.md](hosting/hot_function_patching.md). Every system can be patched this way in a development build; nothing has to be marked for it.
 
 ## Why does reloading one module not disturb the others?
 
 Reloading one module does not disturb the others because each module owns and tracks only what it registered.
 
-- Its ECS systems carry its `SystemOwner`, so the host removes only those.
+- Its systems carry its `SystemOwner`, so the host removes only those.
 - Its registries list only what it declared, so the host can tell what the new version stopped declaring.
 - A resource several modules use is counted per module that claims it, so one module's reload cannot remove a resource another module still needs.
 
@@ -179,7 +183,7 @@ Reloading one module does not disturb the others because each module owns and tr
 
 The default rules above apply to every module. A few modules have extra rules:
 
-- **The renderer's GPU module** is never unloaded after a reload. The graphics driver and the GPU library keep pointers into the code that created them, so releasing an old renderer DLL can hang the host. The host keeps every old renderer DLL loaded instead, which costs one loaded DLL per reload.
+- **No module DLL is ever unloaded after a reload.** The graveyard keeps every retired generation mapped for the life of the process, because the graphics driver, the GPU library and the engine's own tables keep pointers into the code that created them. This applies to the project and to every extension; it costs about 5 MB per reload.
 - **The renderer's data crate** rebuilds the GPU module in the same update when it reloads, because the GPU module reads its types.
 - **Editor crates** reload whenever one of their extension's runtime crates reloads.
 - **A C# project** reaches extensions' components through a generated C# mirror. When an extension's reload changes that mirror, the host queues a reload of the C# project as well.

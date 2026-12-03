@@ -4,7 +4,7 @@
 
 A script component is a component that carries its own behaviour. The engine calls methods on it when it is created, every update while it runs, and when it is removed. These methods are its **lifecycle methods**. 
 
-Script components are Pill's **object-oriented** way to write project logic: each object's data and behaviour live together on one type. ECS systems are the **data-oriented** way: components hold only data, and ECS systems process many entities at once. In Pill, a project can use either approach on its own or mix the two.
+Script components are Pill's **object-oriented** way to write project logic: each object's data and behaviour live together on one type. Systems are the **data-oriented** way: components hold only data, and systems process many entities at once. In Pill, a project can use either approach on its own or mix the two.
 
 **Lifecycle methods always run one at a time.** The engine calls them for each script component separately, in sequence, and cannot run them in parallel.
 
@@ -20,20 +20,20 @@ Script components are Pill's **object-oriented** way to write project logic: eac
 
 Every lifecycle method is optional. Implement only the ones you need.
 
-## How are script components different from ECS systems?
+## How are script components different from systems?
 
-Script components are object-oriented, and ECS systems are data-oriented. The two approaches split data and behaviour differently:
+Script components are object-oriented, and systems are data-oriented. The two approaches split data and behaviour differently:
 
 - **Object-oriented (script components).** Each object carries its own data and its own behaviour, on one type. You think about one object at a time: "this door slides open when the player comes close". The engine calls each script component's lifecycle methods separately. This is the model of Unity's `MonoBehaviour`.
-- **Data-oriented (ECS systems).** Components hold only data. An ECS system holds the behaviour and runs once per update over every entity that has the components it asks for. You think about one change applied to many entities: "move everything that has a velocity". See [systems.md](systems.md).
+- **Data-oriented (systems).** Components hold only data. A system holds the behaviour and runs once per update over every entity that has the components it asks for. You think about one change applied to many entities: "move everything that has a velocity". See [systems.md](systems.md).
 
-|                      | Script component                                                                    | ECS system                                                                             |
+|                      | Script component                                                                    | System                                                                             |
 | -------------------- | ----------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
 | Approach             | object-oriented: data and behaviour on one type                                     | data-oriented: data in components, behaviour in a separate function                    |
 | Where the code lives | in an `impl` block on the component's own type                                      | in a free function                                                                     |
 | What it can reach    | its own fields through `&mut self`, the rest of the world through a `ScriptContext` | the components and resources named in its parameters                                   |
 | How often it runs    | once per script component, every update                                             | once per update, over every matching entity                                            |
-| Threads              | one script component at a time, in sequence, on the main thread; never in parallel  | may run in parallel with other ECS systems, and can split its own query across threads |
+| Threads              | one script component at a time, in sequence, on the main thread; never in parallel  | may run in parallel with other systems, and can split its own query across threads |
 | Changing resources   | not possible: resources are read-only                                               | `ResMut<T>`                                                                            |
 | Lifecycle methods    | create, start, update, stop, destroy                                                | none: the function runs every update                                                   |
 | While editing        | only with `#[script(edit_mode)]`                                                    | only with `run_in_edit_mode = true`                                                    |
@@ -42,37 +42,37 @@ Script components are object-oriented, and ECS systems are data-oriented. The tw
 
 Mostly, it is a matter of convenience. Most people find it more natural to structure a project in an object-oriented way, around objects that each do their own thing, than in a data-oriented way, around data and the changes applied to it. Script components let you work the first way, so they are often the easier place to start.
 
-The trade-off is speed on large numbers of entities: scripts run one at a time, while ECS systems can run in parallel (see [Do lifecycle methods run in parallel?](#do-lifecycle-methods-run-in-parallel)). As a rule of thumb:
+The trade-off is speed on large numbers of entities: scripts run one at a time, while systems can run in parallel (see [Do lifecycle methods run in parallel?](#do-lifecycle-methods-run-in-parallel)). As a rule of thumb:
 
-Use a script component when the code reads as "this object does X" and needs to react to its own creation or removal. Use an ECS system when the same logic runs over many entities, when it should run in parallel, or when it needs to change a resource.
+Use a script component when the code reads as "this object does X" and needs to react to its own creation or removal. Use a system when the same logic runs over many entities, when it should run in parallel, or when it needs to change a resource.
 
-> **Example:** a door that slides open when the player comes close fits a script. `on_create` remembers the door's closed position, and `on_update` moves it. Moving 10,000 particles by their velocity fits an ECS system. One query visits them all, and the work can run in parallel.
+> **Example:** a door that slides open when the player comes close fits a script. `on_create` remembers the door's closed position, and `on_update` moves it. Moving 10,000 particles by their velocity fits a system. One query visits them all, and the work can run in parallel.
 
 ### Can a project use only one approach, or both?
 
-Both are possible. A project can write all of its logic as script components, all of it as ECS systems, or mix the two. Nothing in the engine requires either one. (Pill's own features, such as the renderer and physics, run as ECS systems either way, but your project doesn't have to write any.)
+Both are possible. A project can write all of its logic as script components, all of it as systems, or mix the two. Nothing in the engine requires either one. (Pill's own features, such as the renderer and physics, run as systems either way, but your project doesn't have to write any.)
 
 Mixing works because both approaches work on the same world:
 
-- **A script component is a normal component.** An ECS system can query it like any other, for example `Query<&Mover>`, and a script can read and change the components that ECS systems use.
-- **They take turns in every update.** ECS systems in the `pre_project` and `project` phases run first, then the scripts, then the `post_project` ECS systems. So a script sees what the earlier ECS systems changed in the same update, and an ECS system in the default `project` phase sees the scripts' changes in the next update.
-- **Only ECS systems can change resources.** When a script needs a resource changed, leave that part to an ECS system.
+- **A script component is a normal component.** A system can query it like any other, for example `Query<&Mover>`, and a script can read and change the components that systems use.
+- **They take turns in every update.** Systems in the `pre_project` and `project` phases run first, then the scripts, then the `post_project` systems. So a script sees what the earlier systems changed in the same update, and a system in the default `project` phase sees the scripts' changes in the next update.
+- **Only systems can change resources.** When a script needs a resource changed, leave that part to a system.
 
-> **Example:** a project writes its player controller and its doors as script components, because each is one object with its own behaviour. Its particles are moved by an ECS system, because the same work runs over thousands of them. A `Score` resource is updated by an ECS system that reads a `Collected` component the scripts add to coins they pick up.
+> **Example:** a project writes its player controller and its doors as script components, because each is one object with its own behaviour. Its particles are moved by a system, because the same work runs over thousands of them. A `Score` resource is updated by a system that reads a `Collected` component the scripts add to coins they pick up.
 
 ## Do lifecycle methods run in parallel?
 
 **No. The engine calls the lifecycle methods of each script component separately, one after another, on the main thread. It cannot run them in parallel.** This holds for every lifecycle method and every build.
 
-The reason is the `ScriptContext`. Through it, a script can read and change any component on any entity, so the engine cannot know in advance which scripts touch the same data. Running two scripts at once could let both change the same value at the same time. ECS systems are different: their parameters declare exactly what they read and write, and that is what lets the engine run the ones that don't conflict in parallel.
+The reason is the `ScriptContext`. Through it, a script can read and change any component on any entity, so the engine cannot know in advance which scripts touch the same data. Running two scripts at once could let both change the same value at the same time. Systems are different: their parameters declare exactly what they read and write, and that is what lets the engine run the ones that don't conflict in parallel.
 
 What this means for your project:
 
 - **Each script component is handled on its own.** 1,000 entities that carry a `Mover` mean 1,000 separate `on_update` calls, one after another.
 - **The cost of scripts adds up and stays on one CPU core.** It grows with the number of script components, and more cores do not make it faster.
-- **For the same work on thousands of entities, use an ECS system.** It handles them all in one call, and can spread the work across threads.
+- **For the same work on thousands of entities, use a system.** It handles them all in one call, and can spread the work across threads.
 
-> **Example:** 1,000 entities carry a `Mover` script. Every update, the engine calls `Mover::on_update` 1,000 times in a row on the main thread. An ECS system with `Query<(&mut TransformComponent, &Velocity)>` does the same work in one call, and can split it across threads with `par_iter_mut()`.
+> **Example:** 1,000 entities carry a `Mover` script. Every update, the engine calls `Mover::on_update` 1,000 times in a row on the main thread. A system with `Query<(&mut TransformComponent, &Velocity)>` does the same work in one call, and can split it across threads with `par_iter_mut()`.
 
 ## How do I write a script component?
 
@@ -130,6 +130,7 @@ Every lifecycle method receives `&mut self` and a `ScriptContext`. `self` is the
 | `get_component::<T>(entity)`        | reads a component on any entity                                         | –                                        |
 | `get_component_mut::<T>(entity)`    | changes a component on any entity                                       | at once                                  |
 | `entity_exists(entity)`             | checks whether an entity handle is still valid                          | –                                        |
+| `find_first::<T>()`                 | returns the first entity that carries a component type, if any          | –                                        |
 | `get_resource::<T>()`               | reads a resource                                                        | –                                        |
 | `create_entity().with(...).build()` | creates an entity and returns its handle at once                        | after every script of the update has run |
 | `destroy_entity(entity)`            | destroys an entity, including the script's own                          | after every script of the update has run |
@@ -137,7 +138,7 @@ Every lifecycle method receives `&mut self` and a `ScriptContext`. `self` is the
 | `remove_component::<T>(entity)`     | removes a component                                                     | after every script of the update has run |
 | `get_commands()`                    | gives you the command queue, for a change the context has no method for | after every script of the update has run |
 
-Resources are read-only from a script. To change a resource, use an ECS system with `ResMut`.
+Resources are read-only from a script. To change a resource, use a system with `ResMut`.
 
 ### Why are some changes delayed?
 
@@ -157,19 +158,19 @@ A script's life follows one path:
                         only)                                        session only)
 ```
 
-All scripts run at one point in every update: after the project's ECS systems, and before the update's queued changes are applied.
+All scripts run at one point in every update: after the project's systems, and before the update's queued changes are applied.
 
 ```
  one update
- ├─ pre_project ECS systems
+ ├─ pre_project systems
  ├─ queued changes are applied ──► removals call on_stop and on_destroy
- ├─ project ECS systems
+ ├─ project systems
  ├─ scripts
  │   ├─ on_create   for every script added since the last update
  │   ├─ on_start    for the same scripts (playing only)
  │   └─ on_update   for every running script
  ├─ queued changes are applied ──► removals call on_stop and on_destroy
- └─ post_project ECS systems
+ └─ post_project systems
 ```
 
 This order gives you three guarantees:
@@ -178,7 +179,7 @@ This order gives you three guarantees:
 - **In one update, every new script's `on_create` runs before any `on_start`.** So `on_start` can read values that other scripts set up in their `on_create`.
 - **`on_stop` and `on_destroy` run before the component is removed.** The script can still read its own fields and its entity's other components.
 
-> **Example:** an ECS system spawns a bullet that carries a `Mover` script, through `Commands`. The bullet is created when that update's queued changes are applied, which is after the scripts have run. In the next update, the bullet's `Mover` gets `on_create`, then `on_start`, then `on_update`.
+> **Example:** a system spawns a bullet that carries a `Mover` script, through `Commands`. The bullet is created when that update's queued changes are applied, which is after the scripts have run. In the next update, the bullet's `Mover` gets `on_create`, then `on_start`, then `on_update`.
 
 ### How do I order scripts against each other?
 
@@ -193,7 +194,7 @@ impl ScriptComponent for CameraFollow {
 }
 ```
 
-- Script order is separate from ECS system order. `#[order(n)]` sorts scripts among scripts, and all scripts run in one block after the project's ECS systems.
+- Script order is separate from system order. `#[order(n)]` sorts scripts among scripts, and all scripts run in one block after the project's systems.
 - Entities that carry the same script type run in a fixed order that the engine chooses. Don't rely on which entity goes first.
 
 ## How do I know why a lifecycle method ran?
@@ -298,9 +299,9 @@ Otherwise the build prints a warning that the method "is not registered for hot 
 
 - **Keep the context.** A `ScriptContext`, and every reference you get from it, is only valid during the lifecycle method call. Don't store it or move it into a thread.
 - **Point into your module's code.** Like any component, a script must not hold a `&'static str`, a function pointer, a closure or a trait object your module created, because a hot reload replaces that code.
-- **Panic for errors you expect.** A panicking ECS system is caught in development builds, but a panicking lifecycle method is not: it stops the program, in development builds too. Log the problem and return instead.
-- **Expect `on_destroy` from direct world calls.** `World::remove_component` and `World::destroy_entity` change the world at once and call no lifecycle method. Remove scripts through `Commands` in an ECS system, or through the context's `remove_component` and `destroy_entity` in a script.
-- **Do the same heavy work on thousands of entities.** Scripts never run in parallel (see [Do lifecycle methods run in parallel?](#do-lifecycle-methods-run-in-parallel)). Use an ECS system for that work.
+- **Panic for errors you expect.** A panicking system is caught in development builds, but a panicking lifecycle method is not: it stops the program, in development builds too. Log the problem and return instead.
+- **Expect `on_destroy` from direct world calls.** `World::remove_component` and `World::destroy_entity` change the world at once and call no lifecycle method. Remove scripts through `Commands` in a system, or through the context's `remove_component` and `destroy_entity` in a script.
+- **Do the same heavy work on thousands of entities.** Scripts never run in parallel (see [Do lifecycle methods run in parallel?](#do-lifecycle-methods-run-in-parallel)). Use a system for that work.
 
 ## Where is this in the code?
 

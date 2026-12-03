@@ -10,14 +10,14 @@ This is the implementation counterpart of [concepts/entities.md](../concepts/ent
 
 | Piece                | What it is                                                     | Where                          |
 | -------------------- | -------------------------------------------------------------- | ------------------------------ |
-| `Entity`             | `id: u64` + `generation: u32`, `#[repr(C)]`, `Copy`            | `entity.rs`                    |
-| `EntityId`           | random 128-bit id, for references that outlive one run         | `entity.rs`                    |
-| `EntityLocation`     | `archetype_id` + `index_in_archetype`                          | `world/mod.rs`                 |
-| `World.entity_locations` | `HashMap<Entity, EntityLocation>`: the "is it alive?" table | `world/mod.rs`                 |
-| `World.free_entity_ids`  | `Vec<(id, next_generation)>`: slots ready for reuse      | `world/mod.rs`                 |
-| `World.entity_ids` / `entity_handles` | `Entity` ↔ `EntityId`, both directions         | `world/mod.rs`                 |
-| `EntityBuilder`      | collects components, then inserts the entity in one step       | `world/mod.rs`                 |
-| `DeferredEntityBuilder` | the same, but queues a command instead of inserting         | `commands.rs`                  |
+| `Entity`             | `id: u64` + `generation: u32`, `#[repr(C)]`, `Copy`            | `ecs/entity.rs`                    |
+| `EntityId`           | random 128-bit id, for references that outlive one run         | `ecs/entity.rs`                    |
+| `EntityLocation`     | `archetype_id` + `index_in_archetype`                          | `ecs/world/mod.rs`                 |
+| `World.entity_locations` | `HashMap<Entity, EntityLocation>`: the "is it alive?" table | `ecs/world/mod.rs`                 |
+| `World.free_entity_ids`  | `Vec<(id, next_generation)>`: slots ready for reuse      | `ecs/world/mod.rs`                 |
+| `World.entity_ids` / `entity_handles` | `Entity` ↔ `EntityId`, both directions         | `ecs/world/mod.rs`                 |
+| `EntityBuilder`      | collects components, then inserts the entity in one step       | `ecs/world/mod.rs`                 |
+| `DeferredEntityBuilder` | the same, but queues a command instead of inserting         | `ecs/commands.rs`                  |
 
 ```
  Entity { id: 7, generation: 3 }
@@ -33,7 +33,7 @@ This is the implementation counterpart of [concepts/entities.md](../concepts/ent
 
 An entity is only an id so its components can be stored by type rather than by object.
 
-If each entity were an object holding its own components, an ECS system that moves things would jump around memory from object to object. Pill instead keeps all components of one type in one tightly packed array (see [components.md](components.md)). An entity is then just "row 12 in archetype A", and the handle only needs to find that row.
+If each entity were an object holding its own components, a system that moves things would jump around memory from object to object. Pill instead keeps all components of one type in one tightly packed array (see [components.md](components.md)). An entity is then just "row 12 in archetype A", and the handle only needs to find that row.
 
 The handle is small and `Copy`, so storing it in a component, a resource or a list costs nothing and needs no reference counting.
 
@@ -97,9 +97,9 @@ When a destroyed entity's generation is already `u32::MAX`, the slot is not push
 | Made from                   | slot id + generation                  | the operating system's random source        |
 | Lookup                      | `entity_locations` (one hash read)    | `entity_handles` → `Entity` → location      |
 | Meaningful in the next run? | no: slots are handed out in another order | yes                                     |
-| Used by                     | ECS systems, components, resources    | scene files, the editor's saved selection   |
+| Used by                     | Systems, components, resources    | scene files, the editor's saved selection   |
 
-A scene file stores each entity's `EntityId`, and loading the scene creates the entities with `EntityBuilder::with_id`. An `Entity` field inside a component is saved as the target's `EntityId` and reconnected after every entity in the scene exists (see `scene.rs`, "Loading runs four passes").
+A scene file stores each entity's `EntityId`, and loading the scene creates the entities with `EntityBuilder::with_id`. An `Entity` field inside a component is saved as the target's `EntityId` and reconnected after every entity in the scene exists (see `scene/scene.rs`, "Loading runs four passes").
 
 The id is random rather than counted from the slot, so a stale saved reference names nothing instead of the wrong entity. If the random source fails, or four random ids in a row collide, `mint_entity_id` falls back to an id hashed from a counter and logs a warning once.
 
@@ -107,7 +107,7 @@ The id is random rather than counted from the slot, so a stale saved reference n
 
 `Commands` reserves the handle immediately and queues the insertion.
 
-`DeferredEntityBuilder::new` calls `world.allocate_entity()`, so `commands.create_entity()...build()` returns a real `Entity` at once. The components go into a `DeferredCommand::CreateEntity` in the `CommandQueue`. After every ECS system of the update has run, `execute_queued_commands` inserts the row. Until then, the handle is reserved but `is_entity_valid` returns `false` and no query sees it.
+`DeferredEntityBuilder::new` calls `world.allocate_entity()`, so `commands.create_entity()...build()` returns a real `Entity` at once. The components go into a `DeferredCommand::CreateEntity` in the `CommandQueue`. After every system of the update has run, `execute_queued_commands` inserts the row. Until then, the handle is reserved but `is_entity_valid` returns `false` and no query sees it.
 
 If the flush refuses the creation (for example, an unregistered component), `recycle_refused_entity` puts the slot back with the **next** generation. The caller may already have stored the handle, so the slot must not come back with the same generation.
 
@@ -135,9 +135,9 @@ All paths are in `modules/engine/pill_engine_core/src/`.
 
 | What                                                       | Where                                             |
 | ---------------------------------------------------------- | ------------------------------------------------- |
-| `Entity`, `Entity::NULL`, `EntityId`                       | `entity.rs`                                       |
-| `allocate_entity`, `mint_entity_id`, `destroy_entity`      | `world/mod.rs`                                    |
-| `EntityBuilder`, `insert_entity_with_components`           | `world/mod.rs`                                    |
-| `DeferredEntityBuilder`, `recycle_refused_entity` use      | `commands.rs`                                     |
-| Entity references in scenes                                | `scene.rs`, `saved_references.rs`                 |
-| Tests (handle size, generations, recycling)                | `entity.rs` tests, `world/tests.rs`               |
+| `Entity`, `Entity::NULL`, `EntityId`                       | `ecs/entity.rs`                                       |
+| `allocate_entity`, `mint_entity_id`, `destroy_entity`      | `ecs/world/mod.rs`                                    |
+| `EntityBuilder`, `insert_entity_with_components`           | `ecs/world/mod.rs`                                    |
+| `DeferredEntityBuilder`, `recycle_refused_entity` use      | `ecs/commands.rs`                                     |
+| Entity references in scenes                                | `scene/scene.rs`, `scene/saved_references.rs`                 |
+| Tests (handle size, generations, recycling)                | `ecs/entity.rs` tests, `world/tests.rs`               |

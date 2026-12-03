@@ -2,14 +2,14 @@
 
 ## Summary
 
-Pill runs a **project** inside an **engine**. A **frontend** (the program you start) creates a **player**, the player creates the engine, and every update the engine runs the project's **ECS systems** over the data in its **world**. Optional **extensions** add features such as physics or splines, and they plug in exactly like the project does. In development mode, a **host** sits between the frontend and the player and rebuilds and reloads code while everything keeps running.
+Pill runs a **project** inside an **engine**. A **frontend** (the program you start) creates a **player**, the player creates the engine, and every update the engine runs the project's **systems** over the data in its **world**. Optional **extensions** add features such as physics or splines, and they plug in exactly like the project does. In development mode, a **host** sits between the frontend and the player and rebuilds and reloads code while everything keeps running.
 
 This page explains Pill in stages. Each stage adds one layer to the one before it, so read them in order the first time:
 
 | Stage | Question it answers                                      | You will know                                                     |
 | ----- | -------------------------------------------------------- | ----------------------------------------------------------------- |
 | 1     | What runs what?                                          | the four layers and how they nest                                 |
-| 2     | What is a project made of?                               | modules, components, resources, assets, ECS systems, commands     |
+| 2     | What is a project made of?                               | modules, components, resources, assets, systems, commands     |
 | 3     | What happens in one update?                              | the exact order of work, from a key press to a drawn image        |
 | 4     | How is Pill split into code?                             | the folders and crates, and where each layer lives                |
 | 5     | How does hot reload fit in?                              | what the development host adds, and why the engine core is shared |
@@ -56,16 +56,19 @@ A **module** is one separately compiled piece of code that the engine runs. Ther
 | **project**   | your own code and assets                                       | an arcade game, a simulation, a visualization   |
 | **extension** | an optional feature module that a project chooses by name      | `pill_physics`, `pill_spline`, `pill_audio`     |
 
-A project lists the extensions it wants in its `project_settings.yaml`:
+A project turns its extensions on in its `project_settings.yaml`. Each entry is off unless it says
+`enabled: true`:
 
 ```yaml
 name: "Arcade"
 modules:
-  - pill_physics
-  - pill_spline
+  pill_physics:
+    enabled: true
+  pill_spline:
+    enabled: true
 ```
 
-An extension is not special. It declares the same kinds of things a project declares, and the engine runs it the same way. The physics extension, for example, does its main work in one ECS system, `physics`, which steps the simulation every update. See [Extensions](extensions.md) and [Modules](modules.md).
+An extension is not special. It declares the same kinds of things a project declares, and the engine runs it the same way. The physics extension, for example, does its main work in one system, `physics`, which steps the simulation every update. See [Extensions](extensions.md) and [Modules](modules.md).
 
 ### What a module can declare
 
@@ -76,11 +79,11 @@ Every module, project or extension, declares four kinds of things. Those declara
 | **component** types | data attached to one entity                                    | `Health`, `TransformComponent`            | [Components](../concepts/components.md) |
 | **resource** types  | one shared value for the whole world                           | `Input`, `Time`, `Score`                  | [Resources](../concepts/resources.md) |
 | **asset** types     | data many entities share, usually loaded from files            | a mesh, a texture, a material             | [Assets](../concepts/assets.md) |
-| **ECS systems**     | functions the engine runs every update                         | `movement`, `damage`, `physics`           | [ECS systems](../concepts/systems.md) |
+| **systems**     | functions the engine runs every update                         | `movement`, `damage`, `physics`           | [Systems](../concepts/systems.md) |
 
 On top of that, a module has an **init** function. The engine calls it once, when the module is first loaded, to set up the starting state: load assets, create the first entities, insert resources. A module can also have a **register** function, which runs again every time the module is reloaded; see [Modules](modules.md#what-is-the-difference-between-register-and-init).
 
-So the logic of a module lives in exactly two places: its **init** function and its **ECS systems**. Components, resources and assets only hold data.
+So the logic of a module lives in exactly two places: its **init** function and its **systems**. Components, resources and assets only hold data.
 
 ### Entities and components: the data of each object
 
@@ -110,9 +113,9 @@ pub struct Health {
 
 See [Entities](../concepts/entities.md) and [Components](../concepts/components.md).
 
-### ECS systems: the code that runs every update
+### Systems: the code that runs every update
 
-An **ECS system** is a plain function. Its parameters say which data it needs, and the engine hands it exactly that data every update.
+A **system** is a plain function. Its parameters say which data it needs, and the engine hands it exactly that data every update.
 
 A system asks for components through a **query**. The query visits every entity that has all the listed components, and skips the rest.
 
@@ -174,7 +177,7 @@ See [Commands](../concepts/commands.md).
                     └──────────▲──────────────────▲──────────▲─────┘
        reads and writes values │                  │          │
                     ┌──────────┴──────────────────┴──────────┴─────┐
- every update:      │ ECS SYSTEMS of the project and its extensions │
+ every update:      │ SYSTEMS of the project and its extensions     │
                     └──────────┬────────────────────────────────────┘
                                │ structural changes
                                ▼
@@ -194,21 +197,21 @@ FRONTEND          PLAYER / ENGINE                                    RENDERER
 ────────          ───────────────                                    ────────
 key events ──▶ 1. input is queued for this update
 run_frame  ──▶ 2. the clock and the input state advance
-               3. ECS systems run, in parallel batches
+               3. Systems run, in parallel batches
                4. per-entity scripts run
                5. the command queue is applied
-               6. post-update ECS systems run
+               6. post-update systems run
                7. failures and frame statistics are reported
                                                           ──▶ 8. the world is drawn
 ```
 
 1. **Input arrives.** The frontend translates operating system events into Pill's own input events and hands them over.
 2. **The update starts.** The engine advances the clock (`Time`), applies the queued input to the `Input` resource, and marks a new change tick, so systems can ask what changed since they last ran.
-3. **ECS systems run.** The scheduler runs them in batches. Systems in one batch touch different data, so they run in parallel on the shared thread pool. An `order` value in `#[system(...)]` decides who goes first when two systems conflict.
+3. **Systems run.** The scheduler runs them in batches. Systems in one batch touch different data, so they run in parallel on the shared thread pool. An `order` value in `#[system(...)]` decides who goes first when two systems conflict.
 4. **Scripts run.** Script components attached to entities run next. Their structural changes are queued too.
 5. **Commands are applied.** Every queued entity creation, destruction, component addition and removal happens now, in the order it was queued.
-6. **Post-update ECS systems run.** Systems declared with `post_update` see the world after the commands. The commands they queue apply in the next update.
-7. **Results are reported.** A failing ECS system is logged with its name, and repeated failures are counted instead of flooding the log. About every three seconds the player logs a `Heartbeat` line with the frame rate and entity count.
+6. **Post-update systems run.** Systems declared with `post_update` see the world after the commands. The commands they queue apply in the next update.
+7. **Results are reported.** A failing system is logged with its name, and repeated failures are counted instead of flooding the log. About every three seconds the player logs a `Heartbeat` line with the frame rate and entity count.
 8. **The world is drawn.** In a windowed run, the renderer reads the world (cameras, transforms, meshes, materials) and draws one image.
 
 > **Example:** the player presses space while a bullet is about to hit an enemy.
@@ -222,7 +225,7 @@ run_frame  ──▶ 2. the clock and the input state advance
 > 7. Nothing failed, so nothing is reported.
 > 8. The renderer draws the frame. The player is mid-jump, and the enemy and the bullet are gone.
 
-See [`pill_player`](hosting/pill_player.md) for the update from the player's side, and [ECS systems](../concepts/systems.md) for the scheduler.
+See [`pill_player`](hosting/pill_player.md) for the update from the player's side, and [systems](../concepts/systems.md) for the scheduler.
 
 ## Stage 4: How is Pill split into code?
 
@@ -234,7 +237,7 @@ Each layer from stage 1 is its own group of Rust crates, in its own folder under
 | player and host      | `modules/hosting/`                       | `pill_player`, `pill_development_host`                            | [Hosting](hosting/hosting.md) |
 | engine               | `modules/engine/`                        | `pill_core`, `pill_engine_core`, `pill_engine` and two macro crates | [The engine crates](engine.md) |
 | renderer contract    | `modules/rendering/`                     | `pill_renderer_api`                                               | [Extensions](extensions.md) |
-| extensions           | `modules/extensions/<name>/`             | `pill_physics`, `pill_spline`, `pill_master_renderer`, …          | [Extensions](extensions.md) |
+| extensions           | `modules/extensions/<name>/`             | `pill_physics`, `pill_spline`, `pill_renderer`, …          | [Extensions](extensions.md) |
 | projects             | anywhere, chosen by `PROJECT_PATH`       | your crate                                                        | [Modules](modules.md) |
 
 The engine itself is split into three main crates, from the bottom up:
@@ -279,10 +282,10 @@ FRONTEND                                      FRONTEND
 >
 > 1. The host notices the change and rebuilds the project's DLL.
 > 2. At the start of the next update, it unloads the old project DLL and loads the new one.
-> 3. The new DLL registers its ECS systems again. The world, in the shared engine core, still holds all 200 enemies.
+> 3. The new DLL registers its systems again. The world, in the shared engine core, still holds all 200 enemies.
 > 4. From this update on, the enemies move with the new code.
 >
-> If the edit only changed the body of a function, for example a `#[pill_hot]` ECS system, the host goes further: it **hot patches** just that function, without reloading the module at all.
+> If the edit only changed the body of a function, for example the body of a system, the host goes further: it **hot patches** just that function, without reloading the module at all.
 
 When a reload changes the layout of a component, for example by adding a field, the engine **migrates** the stored components to the new layout. A change it cannot migrate safely is refused, and the old code keeps running.
 
@@ -303,7 +306,7 @@ The layers stay the same in every way of running. What changes is which frontend
 A few pieces deserve one more sentence each:
 
 - **The renderer is an extension in two halves.** Its **data** half (components such as `MeshRendererComponent`, and asset types such as materials) loads in every run, so a headless run still understands your scene. Its **GPU** half loads only when there is a window to draw into.
-- **C# projects** run through a bridge: the engine stays in Rust, the project's ECS systems are written in C#, and C# code reloads through an in-process compiler.
+- **C# projects** run through a bridge: the engine stays in Rust, the project's systems are written in C#, and C# code reloads through an in-process compiler.
 - **Shipping mode** generates one crate that names the project and its extensions as ordinary dependencies, and links everything into one executable with no hot reload.
 
 See [Build configurations](../other/build_configurations.md) for how each mode is built, [Starting a statically linked project](hosting/hosting_advanced.md) for how shipping mode starts a project it cannot name, and [`pill_standalone`](frontends/pill_standalone.md) and [`pill_web`](frontends/pill_web.md) for the two game frontends.
@@ -313,7 +316,7 @@ See [Build configurations](../other/build_configurations.md) for how each mode i
 | If you want to…                                     | Read                                                              |
 | --------------------------------------------------- | ----------------------------------------------------------------- |
 | understand how the data is stored                   | [Entities](../concepts/entities.md), [Components](../concepts/components.md), [Resources](../concepts/resources.md), [Assets](../concepts/assets.md), [Containers across Pill](../other/containers_across_pill.md) |
-| understand how code runs                            | [ECS systems](../concepts/systems.md), [Commands](../concepts/commands.md) |
+| understand how code runs                            | [Systems](../concepts/systems.md), [Commands](../concepts/commands.md) |
 | change the engine itself                            | [The engine crates](engine.md), [Modules](modules.md)             |
 | add or change an extension                          | [Extensions](extensions.md)                                       |
 | work on hot reload                                  | [Hosting](hosting/hosting.md), [Hot reloading](hosting/hot_reloading.md), [Hot function patching](hosting/hot_function_patching.md) |

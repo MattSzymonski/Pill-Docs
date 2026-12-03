@@ -15,13 +15,13 @@ This is the implementation counterpart of [concepts/assets.md](../concepts/asset
 | `AssetManager`        | a shared resource holding every asset column and its bookkeeping                                | `asset.rs`                 |
 | `AssetColumn`         | per-type slot generations, slot ↔ row maps, free slots, name and guid indexes, content versions | `asset.rs`                 |
 | `AssetGuid`           | random 128-bit identity of one asset, stored on disk                                            | `asset.rs`                 |
-| `ImportedAsset`       | an asset decoded from a source file, with import settings and source extensions                 | `asset_metadata.rs`        |
-| `.meta` file          | a JSON sidecar beside a source file: header (format, type, guid) + import settings              | `asset_metadata.rs`        |
-| `StandaloneAsset`     | an asset stored as its own document (`.material`, `.scene`)                                     | `asset_standalone.rs`      |
-| `ImportRegistry`      | extension → type-erased import functions, for code that only has a path                         | `asset_import_registry.rs` |
-| `AssetDatabase`       | guid ↔ path index of every asset on disk, loaded or not                                         | `asset_database.rs`        |
-| asset store           | where a path's bytes come from: packs first, then directories                                   | `asset_store.rs`           |
-| `SavedAssetReference` | guid + path hint, the form a scene file stores                                                  | `saved_references.rs`      |
+| `ImportedAsset`       | an asset decoded from a source file, with import settings and source extensions                 | `assets/metadata.rs`        |
+| `.meta` file          | a JSON sidecar beside a source file: header (format, type, guid) + import settings              | `assets/metadata.rs`        |
+| `StandaloneAsset`     | an asset stored as its own document (`.material`, `.scene`)                                     | `assets/standalone.rs`      |
+| `ImportRegistry`      | extension → type-erased import functions, for code that only has a path                         | `assets/import_registry.rs` |
+| `AssetDatabase`       | guid ↔ path index of every asset on disk, loaded or not                                         | `assets/database.rs`        |
+| asset store           | where a path's bytes come from: packs first, then directories                                   | `assets/store.rs`           |
+| `SavedAssetReference` | guid + path hint, the form a scene file stores                                                  | `scene/saved_references.rs`      |
 
 ```
  Handle<Mesh> { index: 2, generation: 5 }
@@ -46,10 +46,10 @@ Because there are many values per type, and none belongs to one entity.
 So assets get their own store, addressed by handle. The store itself is a resource with the shared name `pill_engine::AssetManager`. That gives three things for free:
 
 - every module and the C# runtime reach the same store;
-- ECS systems get it through `Res<AssetManager>` and `ResMut<AssetManager>`;
+- Systems get it through `Res<AssetManager>` and `ResMut<AssetManager>`;
 - the scheduler's resource-conflict rules already cover it.
 
-The cost is that access is coarse: an ECS system with `ResMut<AssetManager>` conflicts with every ECS system that reads any asset, so it never runs in parallel with them.
+The cost is that access is coarse: a system with `ResMut<AssetManager>` conflicts with every system that reads any asset, so it never runs in parallel with them.
 
 ## How does a handle find its asset?
 
@@ -155,7 +155,7 @@ A JSON object. The **header** belongs to the engine and is the same for every as
 ```json
 {
   "format_version": 1,
-  "asset_type": "pill_master_renderer::Mesh",
+  "asset_type": "pill_rendering::Mesh",
   "guid": "2c5651ef82f427b70e391d2b1b841a8e",
   "settings": {
     "flip_v": true,
@@ -280,7 +280,7 @@ Through the `ImportRegistry`. `AssetManager::import` is generic, so the type mus
 
 A module does not write those calls. It declares the type with `#[asset]`, with `imported` or `standalone`, and its entry point calls the matching method for every asset type its own image declares (`register_all_assets`, sorted by type name), on the first load and on every reload, before the module's `register` function runs. That repeat is what keeps the registry's function pointers, and the column's refresher, pointing into the image that is loaded now. The `ImportedAsset`/`StandaloneAsset` implementations stay hand-written.
 
-The registry also stores per-type **field decorators** for a document's fields (`FieldDecorator::Range` and `Tooltip`, declared with `ImportRegistry::declare_field_decorators`). They are plain data, because the registry outlives the crate that declared them. The editor's Inspector reads them to draw a value as a slider or give its label hover text without knowing the type. A manager's settings asset (`res/settings/pill_audio.audio_settings`, a standalone asset) uses this for its sink counts and ear separation.
+The registry also stores per-type **field decorators** for a document's fields (`FieldDecorator::Range` and `Tooltip`, declared with `ImportRegistry::declare_field_decorators`). They are plain data, because the registry outlives the crate that declared them. The editor's Inspector reads them to draw a value as a slider or give its label hover text without knowing the type. A module's settings rows carry the same information for the Project Settings tab: each row has a description and an optional range of its own.
 
 Those function pointers point into the registering DLL, which a reload may unload. Each registration therefore holds only a weak reference to a **marker resource** that the registering generation inserts and claims. When the host retires that generation's claims, the marker is dropped while the DLL is still loaded, the weak reference dies, and the registry stops calling into it. If several modules register the same type (the project and the renderer's data module both do), the newest live registration is used.
 
@@ -308,17 +308,17 @@ All paths are in `modules/engine/pill_engine_core/src/` unless noted.
 | What                                                                 | Where                                                                       |
 | -------------------------------------------------------------------- | --------------------------------------------------------------------------- |
 | `Asset`, `Handle`, `AssetGuid`, `AssetManager`, `register`, `rehome` | `asset.rs`                                                                  |
-| `World::load_asset`, `Engine::load_scene_file`                       | `asset_loading.rs`                                                          |
-| `.meta` files, `ImportedAsset`, `AssetManager::import`               | `asset_metadata.rs`                                                         |
-| Standalone documents, `import_standalone`                            | `asset_standalone.rs`                                                       |
-| Extension → type lookup, liveness markers                            | `asset_import_registry.rs`                                                  |
-| `register_asset`, `register_imported_asset`, `rehome_assets`         | `world/resources.rs`                                                        |
-| Guid ↔ path index                                                    | `asset_database.rs`                                                         |
-| Packs and mounted directories, `write_beside`                        | `asset_store.rs`                                                            |
-| `reimport`, `ensure_metadata`, `follow_move`, `settings_json_for`    | `asset_metadata.rs`                                                         |
+| `World::load_asset`, `Engine::load_scene_file`                       | `assets/loading.rs`                                                          |
+| `.meta` files, `ImportedAsset`, `AssetManager::import`               | `assets/metadata.rs`                                                         |
+| Standalone documents, `import_standalone`                            | `assets/standalone.rs`                                                       |
+| Extension → type lookup, liveness markers                            | `assets/import_registry.rs`                                                  |
+| `register_asset`, `register_imported_asset`, `rehome_assets`         | `ecs/world/resources.rs`                                                        |
+| Guid ↔ path index                                                    | `assets/database.rs`                                                         |
+| Packs and mounted directories, `write_beside`                        | `assets/store.rs`                                                            |
+| `reimport`, `ensure_metadata`, `follow_move`, `settings_json_for`    | `assets/metadata.rs`                                                         |
 | Moving a source with its `.meta` file (`move_asset`)                 | `modules/assets/pill_assets/src/asset_move.rs`                              |
 | Watching `.meta` changes, `apply_asset_changes`                      | `modules/hosting/pill_development_host/src/watchers/asset.rs`, `runtime.rs` |
 | Editor writes (`WriteAssetMeta`, `SetAssetSettings`)                 | `modules/editor/pill_editor_core/src/editor_state/apply/asset.rs`           |
-| Saved references, `AssetReference`                                   | `saved_references.rs`, `asset_reference.rs`                                 |
+| Saved references, `AssetReference`                                   | `scene/saved_references.rs`, `assets/reference.rs`                                 |
 | Pack writer                                                          | `modules/assets/pill_assets/`                                               |
-| The renderer's asset types                                           | `modules/extensions/pill_master_renderer/modules/runtime/data/src/assets/`  |
+| The renderer's asset types                                           | `modules/extensions/rendering/pill_rendering_core/modules/runtime/data/src/assets/`  |

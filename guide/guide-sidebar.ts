@@ -30,7 +30,7 @@ export const guideSidebarItems: DefaultTheme.SidebarItem[] = [
           { "text": "Entities", "link": "/guide/user_guide/concepts/entities" },
           { "text": "Resources", "link": "/guide/user_guide/concepts/resources" },
           { "text": "Script components", "link": "/guide/user_guide/concepts/script_components" },
-          { "text": "ECS systems", "link": "/guide/user_guide/concepts/systems" }
+          { "text": "Systems", "link": "/guide/user_guide/concepts/systems" }
         ]
       },
       {
@@ -108,7 +108,7 @@ export const guideSidebarItems: DefaultTheme.SidebarItem[] = [
           { "text": "Entities", "link": "/guide/engine_guide/concepts/entities" },
           { "text": "Resources", "link": "/guide/engine_guide/concepts/resources" },
           { "text": "Script components", "link": "/guide/engine_guide/concepts/script_components" },
-          { "text": "ECS systems", "link": "/guide/engine_guide/concepts/systems" }
+          { "text": "Systems", "link": "/guide/engine_guide/concepts/systems" }
         ]
       },
       {

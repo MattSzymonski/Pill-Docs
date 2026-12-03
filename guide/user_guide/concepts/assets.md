@@ -60,7 +60,7 @@ let terrain: Handle<Mesh> = assets.add(build_terrain_mesh(&settings));
 
 An asset created this way has no file and no guid. It exists only while the project runs, and it is not saved anywhere.
 
-## How do I use an asset in an ECS system?
+## How do I use an asset in a system?
 
 Through the `AssetManager` resource and a handle:
 
@@ -111,7 +111,7 @@ pub struct Sound { /* ... */ }
 
 The development host watches your project's `res` folder. When you save an asset file, or its `.meta` file, the asset is imported again at the next frame boundary, and every handle to it sees the new data. Shader sources (`.hlsl`) are recompiled and applied live in the same way.
 
-Set `PILL_ASSETS_HOT_RELOADING=0` before starting the host to turn both watchers off. Shipping and browser builds never watch files.
+Set `PILL__HOST__ASSETS_HOT_RELOADING=0` before starting the host to turn both watchers off. Shipping and browser builds never watch files.
 
 ## What happens to assets when the project hot-reloads?
 
@@ -140,12 +140,12 @@ Restarting the project after such a change is the simplest option.
 | What                                                        | Where                                                         |
 | ----------------------------------------------------------- | ------------------------------------------------------------- |
 | `AssetManager`, `Handle<T>`, `add`, `get`                   | `pill_engine_core`, `asset.rs`                                |
-| `World::load_asset`                                         | `pill_engine_core`, `asset_loading.rs`                        |
-| Imported assets and `.meta` files                           | `pill_engine_core`, `asset_metadata.rs`                       |
-| Standalone assets (`.material`)                             | `pill_engine_core`, `asset_standalone.rs`                     |
-| Asset references in scenes                                  | `pill_engine_core`, `saved_references.rs` and `scene.rs`      |
+| `World::load_asset`                                         | `pill_engine_core`, `assets/loading.rs`                        |
+| Imported assets and `.meta` files                           | `pill_engine_core`, `assets/metadata.rs`                       |
+| Standalone assets (`.material`)                             | `pill_engine_core`, `assets/standalone.rs`                     |
+| Asset references in scenes                                  | `pill_engine_core`, `scene/saved_references.rs` and `scene/scene.rs`      |
 | `#[asset]`                                      | `pill_engine_macros`, `lib.rs`                                |
 | Watching `res` and reimporting edited assets                | `pill_development_host`, `watchers/asset.rs`                  |
-| The renderer's asset types                                  | `pill_master_renderer/modules/runtime/data/src/assets/`                       |
+| The renderer's asset types                                  | `rendering/pill_rendering_core/modules/runtime/data/src/assets/`                       |
 | A declared imported asset type                              | `pill_audio/modules/runtime/src/sound.rs`, `Sound`                            |
 | A real project loading meshes, textures and materials       | `examples/pills/pills_rust/src/lib.rs`, `load_assets`         |

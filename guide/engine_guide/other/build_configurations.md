@@ -6,12 +6,12 @@ A build configuration is four independent choices: the mode, the Rust compiler p
 
 ## At a glance
 
-| Build axis            | Where it is decided                                   | What it changes                                                                 |
-| --------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------- |
+| Build axis            | Where it is decided                                   | What it changes                                                                    |
+| --------------------- | ----------------------------------------------------- | ---------------------------------------------------------------------------------- |
 | Mode                  | `pill_standalone` features `development` / `shipping` | whether the development host or the generated shipping bundle provides the project |
-| Rust compiler profile | `cargo --profile`                                     | optimization; the `release` lineage also means static linking and fat LTO       |
-| Window                | `pill_standalone` feature `rendering`                 | whether `winit` and the GPU renderer module are part of the run                |
-| .NET configuration    | `PILL_CSHARP_CONFIGURATION` (development only)        | whether the C# project and runtime are built optimized                          |
+| Rust compiler profile | `cargo --profile`                                     | optimization; the `release` lineage also means static linking and fat LTO          |
+| Window                | `pill_standalone` feature `rendering`                 | whether `winit` and the GPU renderer module are part of the run                    |
+| .NET configuration    | `PILL_CSHARP_CONFIGURATION` (development only)        | whether the C# project and runtime are built optimized                             |
 
 ```text
  development mode                                   shipping mode
@@ -46,13 +46,13 @@ At startup the host writes a small wrapper crate for each module it has to build
 
 The host then runs one `cargo build` for them (`host_cargo_command`). Every argument in that command keeps the module compatible with the running host:
 
-| Argument or variable                 | Why it is there                                                                                   |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------- |
+| Argument or variable                 | Why it is there                                                                                                                              |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | `--profile <host's profile>`         | the host's profile is recorded at compile time (`PILL_HOST_PROFILE_DIRECTORY`); a module built in another profile has different symbol names |
-| `--features pill_engine/development` | turns on the engine's development-only code, such as the hot patch slots                          |
-| the host's engine features           | passed by `apply_cargo_host_overrides`, so `profiling` and the rest match the host                |
-| `CARGO_TARGET_DIR=target/hot/build`  | builds into a private folder, so cargo never deletes a DLL the host has loaded                    |
-| `--offline`                          | avoids waiting on the package cache lock that rust-analyzer can hold                              |
+| `--features pill_engine/development` | turns on the engine's development-only code, such as the hot patch slots                                                                     |
+| the host's engine features           | passed by `apply_cargo_host_overrides`, so `profiling` and the rest match the host                                                           |
+| `CARGO_TARGET_DIR=target/hot/build`  | builds into a private folder, so cargo never deletes a DLL the host has loaded                                                               |
+| `--offline`                          | avoids waiting on the package cache lock that rust-analyzer can hold                                                                         |
 
 The features matter because of how Rust names symbols. Every exported function name in `pill_core` and `pill_engine_core` contains a hash of the crate's build inputs, including its features and profile. A module built with different features asks for names the loaded engine core does not export, and the load fails: "procedure could not be found" on Windows, `undefined symbol: …` on Linux.
 
@@ -70,7 +70,7 @@ The shipping script turns the project's settings into a crate, then builds one s
 
 1. **Clear `RUSTFLAGS`.** This removes `-C prefer-dynamic`. Cargo has no way to make `build.rustflags` depend on the profile, and `--config build.rustflags=[]` does not help, because Cargo merges config arrays instead of replacing them. An empty `RUSTFLAGS` in the environment is the only switch that works, which is why this is a script and not a Cargo alias.
 2. **Generate the shipping bundle.** `devops/tools/generate_shipping_bundle.py` reads `project_settings.yaml` and writes `build/pill_shipping_bundle/`. That crate lists the project and every extension under `modules:` as normal dependencies and exposes them through the static registration contract (`StaticProject`, `StaticModule`). Cargo resolves dependencies before any build script runs, so a `build.rs` could not add dependencies from a YAML file; the generator has to run before Cargo.
-3. **Pack the assets.** The bundle's `build.rs` packs the project's `res`, plus every linked module's `res` and cooked `shader_sources`, with `pill_assets::write_asset_pack_with_roots`. The project's file wins when two have the same name. `res/editor/` is skipped, so editor-only files never ship. The bundle embeds the pack as `StaticProject::asset_pack`, and the player mounts it in the asset store.
+3. **Pack the assets.** The bundle's `build.rs` packs the project's `res`, plus every linked module's `res`, with `pill_assets::write_asset_pack_with_roots`. The project's file wins when two have the same name. `res/editor/` is skipped, so editor-only files never ship. The bundle embeds the pack as `StaticProject::asset_pack`, and the player mounts it in the asset store.
 4. **Build.** `cargo build --package pill_standalone --no-default-features --features shipping` in the `release` profile, or the profile given with `--profile`. The `shipping` feature links `pill_shipping_bundle` and leaves `pill_development_host` out entirely.
 5. **Copy the output.** Cargo's target folder is redirected to `<project>/build/build_meta/pill_build_data`, and the finished files are copied to `<project>/build/<timestamp>/` with a report of sizes and checksums.
 
@@ -78,10 +78,10 @@ The project's `logging:` settings are baked into the bundle as well, because a s
 
 **C# projects** take extra steps. The generator writes a bundle whose `project_backend()` returns the C# bridge's backend instead of a Rust dependency, and the script builds the managed code before Cargo runs:
 
-| Option         | Managed build                          | Backend                        | Shipped files                                   |
-| -------------- | -------------------------------------- | ------------------------------ | ----------------------------------------------- |
-| default        | `dotnet build -c Release`              | `CSharpBackend::coreclr`       | the executable plus the project and runtime assemblies; needs an installed .NET |
-| `--csharp-aot` | `dotnet publish -p:PublishAot=true`    | `CSharpBackend::native_aot`    | the executable plus one self-contained native library; no .NET install, no JIT |
+| Option         | Managed build                       | Backend                     | Shipped files                                                                   |
+| -------------- | ----------------------------------- | --------------------------- | ------------------------------------------------------------------------------- |
+| default        | `dotnet build -c Release`           | `CSharpBackend::coreclr`    | the executable plus the project and runtime assemblies; needs an installed .NET |
+| `--csharp-aot` | `dotnet publish -p:PublishAot=true` | `CSharpBackend::native_aot` | the executable plus one self-contained native library; no .NET install, no JIT  |
 
 The generated bundle is one project's build output, not part of the repository. The committed `build/pill_shipping_bundle` is a stub that refuses to compile. `generate_shipping_bundle.py --restore-stub` writes the stub back, and `devops/tests/test_shipping_smoke.py` fails when a generated bundle is committed.
 
@@ -95,22 +95,22 @@ The web app crate has a `[workspace]` of its own and is built from its own folde
 
 The asset pack cannot be embedded, because the browser downloads the module as one file. `--web` writes the pack beside the crate instead, the bundle names it in `StaticProject::asset_pack_url`, and `pill_web` fetches and mounts it before the project initializes.
 
-| Build      | Optimized           | `wasm-opt`        |
-| ---------- | ------------------- | ----------------- |
-| default    | yes                 | yes, unless `--no-wasm-opt` |
-| `--dev`    | no, with debug info | no                |
+| Build   | Optimized           | `wasm-opt`                  |
+| ------- | ------------------- | --------------------------- |
+| default | yes                 | yes, unless `--no-wasm-opt` |
+| `--dev` | no, with debug info | no                          |
 
 ## How are impossible combinations refused?
 
 Each impossible combination is refused at the earliest point that can see it, so it fails at build time instead of at load time.
 
-| Combination                                       | Refused by                                    | How                                                     |
-| ------------------------------------------------- | --------------------------------------------- | ------------------------------------------------------- |
-| neither `development` nor `shipping`              | `pill_standalone/src/main.rs`                 | `compile_error!`                                        |
-| both `development` and `shipping`                 | `pill_standalone/src/main.rs`                 | `compile_error!`                                        |
-| `development` in a `release`-lineage profile      | `pill_standalone/build.rs`                    | `panic!` when Cargo's `PROFILE` is not `debug`          |
-| `cargo build --release` in the workspace          | `rustc`                                       | `-C prefer-dynamic` and `lto = "fat"` cannot be combined on Windows |
-| a committed shipping bundle                       | the stub and `test_shipping_smoke.py`         | the stub does not compile; the test refuses a generated bundle |
+| Combination                                  | Refused by                            | How                                                                 |
+| -------------------------------------------- | ------------------------------------- | ------------------------------------------------------------------- |
+| neither `development` nor `shipping`         | `pill_standalone/src/main.rs`         | `compile_error!`                                                    |
+| both `development` and `shipping`            | `pill_standalone/src/main.rs`         | `compile_error!`                                                    |
+| `development` in a `release`-lineage profile | `pill_standalone/build.rs`            | `panic!` when Cargo's `PROFILE` is not `debug`                      |
+| `cargo build --release` in the workspace     | `rustc`                               | `-C prefer-dynamic` and `lto = "fat"` cannot be combined on Windows |
+| a committed shipping bundle                  | the stub and `test_shipping_smoke.py` | the stub does not compile; the test refuses a generated bundle      |
 
 The `build.rs` check relies on how Cargo reports custom profiles. `PROFILE` is `release` for any profile that inherits from `release`, and `debug` for any profile that inherits from `dev`. So `development-optimized`, which inherits from `dev`, passes, and `release-fast` and `release-with-debug` are refused.
 
@@ -122,10 +122,10 @@ The `rendering` feature adds the window and the GPU renderer; everything else is
 
 On `pill_standalone`, `rendering` links `winit` and `pill_input` and turns on rendering in `pill_player` and, in development mode, in `pill_development_host`. The renderer itself is split in two:
 
-- The renderer's **data crate** (`pill_master_renderer_data`: components, assets, pipelines, shaders) is loaded first in every build, headless too. Projects depend on it, so their components exist in both postures.
-- The renderer's **GPU module** (`pill_master_renderer`) is loaded only in a windowed build. It is the only renderer crate that links wgpu.
+- The renderer's **data crate** (`pill_rendering`: components, assets, the pipeline a game selects) is loaded first in every build, headless too. Projects depend on it, so their components exist in both postures.
+- The renderer's **GPU module** (`pill_renderer`) is loaded only in a windowed build. It is the only renderer crate that links wgpu.
 
-The project's `renderer:` key in `project_settings.yaml` picks which renderer is used, and `none` turns rendering off.
+The project's `host.renderer` key in `project_settings.yaml` picks which renderer is used, and `none` turns rendering off.
 
 ## How does the .NET configuration axis work?
 

@@ -36,7 +36,7 @@ The engine has **three separate implementations of generational handles**, one e
 | Survives a hot reload by       | plain data, nothing to fix                      | `rehome_native_columns` swaps each column's `ColumnOps`             | `rehome_resources` swaps each box's `ErasedResourceOps`  | `rehome_assets` runs each column's refresher              | **does not survive**: the renderer is dropped and rebuilt from the asset store                          |
 | Stable identity for later runs | `EntityId(u128)`                                | –                                                                   | the type's name                                          | `AssetGuid`                                               | –                                                                                                       |
 | Change signal                  | –                                               | `ComponentTicks` per row                                            | `ComponentTicks` per resource                            | content version per slot + one store `revision`           | the epoch of the resources, for bind groups                                                             |
-| Code                           | `entity.rs`, `world/mod.rs`                     | `archetype.rs`, `component.rs`, `world/components.rs`               | `resource.rs`, `world/resources.rs`                      | `asset.rs`                                                | `rendering_resources_manager.rs`, `resources/renderer_resource_storage.rs`, `pill_core/src/slot_map.rs` |
+| Code                           | `ecs/entity.rs`, `ecs/world/mod.rs`                     | `ecs/archetype.rs`, `ecs/component.rs`, `ecs/world/components.rs`               | `ecs/resource.rs`, `ecs/world/resources.rs`                      | `asset.rs`                                                | `rendering_resources_manager.rs`, `resources/renderer_resource_storage.rs`, `pill_core/src/slot_map.rs` |
 
 ## Entities
 
@@ -161,7 +161,7 @@ Per asset type there are two parts:
 
 ```
 Handle<Mesh> { index, generation }
-       │  asset_key = (generation << 32) | index      (pill_master_renderer_data)
+       │  asset_key = (generation << 32) | index      (pill_rendering)
        ▼
 GpuColumn<RendererMeshHandle>  ── HashMap<u64, (RendererMeshHandle, Option<content version>)>
        │
@@ -342,17 +342,17 @@ Paths are under `modules/` unless noted.
 
 | What                                                               | Where                                                                                            |
 | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
-| `Entity`, `Entity::NULL`, `from_raw`                               | `engine/pill_engine_core/src/entity.rs`                                                          |
-| `entity_locations`, `free_entity_ids`, `archetypes`, resource maps | `engine/pill_engine_core/src/world/mod.rs`                                                       |
-| `Archetype`, `ComponentColumns`, `ComponentColumn`, `ColumnOps`    | `engine/pill_engine_core/src/archetype.rs`                                                       |
-| `ComponentId`, `ComponentMask`, `ComponentTicks`                   | `engine/pill_engine_core/src/component.rs`                                                       |
-| `rehome_native_columns`                                            | `engine/pill_engine_core/src/world/components.rs`                                                |
-| `ResourceId`, `ErasedResource`, `ErasedResourceOps`, `ResHandle`   | `engine/pill_engine_core/src/resource.rs`                                                        |
-| `rehome_resources`, `rehome_assets`                                | `engine/pill_engine_core/src/world/resources.rs`                                                 |
-| `Handle<T>`, `AssetManager`, `AssetColumn`                         | `engine/pill_engine_core/src/asset.rs`                                                           |
+| `Entity`, `Entity::NULL`, `from_raw`                               | `engine/pill_engine_core/src/ecs/entity.rs`                                                          |
+| `entity_locations`, `free_entity_ids`, `archetypes`, resource maps | `engine/pill_engine_core/src/ecs/world/mod.rs`                                                       |
+| `Archetype`, `ComponentColumns`, `ComponentColumn`, `ColumnOps`    | `engine/pill_engine_core/src/ecs/archetype.rs`                                                       |
+| `ComponentId`, `ComponentMask`, `ComponentTicks`                   | `engine/pill_engine_core/src/ecs/component.rs`                                                       |
+| `rehome_native_columns`                                            | `engine/pill_engine_core/src/ecs/world/components.rs`                                                |
+| `ResourceId`, `ErasedResource`, `ErasedResourceOps`, `ResHandle`   | `engine/pill_engine_core/src/ecs/resource.rs`                                                        |
+| `rehome_resources`, `rehome_assets`                                | `engine/pill_engine_core/src/ecs/world/resources.rs`                                                 |
+| `Handle<T>`, `AssetManager`, `AssetColumn`                         | `engine/pill_engine_core/src/assets/`                                                           |
 | `ErasedVecStorage`                                                 | the external `trait_type_map` crate                                                              |
 | `SlotMap`, `KeyData`, `define_slot_key!`                           | `engine/pill_core/src/slot_map.rs`                                                               |
-| `asset_key`                                                        | `extensions/pill_master_renderer/modules/runtime/data/src/assets/mod.rs`                         |
-| `RenderingResourcesManager`, `GpuColumn`                           | `extensions/pill_master_renderer/modules/runtime/gpu/src/rendering_resources_manager.rs`         |
-| `RendererResourceStorage`                                          | `extensions/pill_master_renderer/modules/runtime/gpu/src/resources/renderer_resource_storage.rs` |
+| `asset_key`                                                        | `extensions/rendering/pill_rendering_core/modules/runtime/data/src/assets/mod.rs`                         |
+| `RenderingResourcesManager`, `GpuColumn`                           | `extensions/rendering/pill_renderer/modules/runtime/src/rendering_resources_manager.rs`         |
+| `RendererResourceStorage`                                          | `extensions/rendering/pill_renderer/modules/runtime/src/resources/renderer_resource_storage.rs` |
 | Asset implementation in depth                                      | [Assets: how they are implemented](../concepts/assets.md)                                        |

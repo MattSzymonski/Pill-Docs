@@ -2,14 +2,15 @@
 
 ## Summary
 
-Pill reads a few environment variables to find the project, switch hot reload watchers off, tune rendering, and drive the editor and the tests. Only `PROJECT_PATH` is required. Every other variable is optional, and Pill behaves sensibly without it. Most are read once when the program starts, so changing one means restarting the program.
+Pill reads a few environment variables to find the project, override a project setting, switch hot reload watchers off, tune rendering, and drive the editor and the tests. Only `PROJECT_PATH` is required. Every other variable is optional, and Pill behaves sensibly without it. Most are read once when the program starts, so changing one means restarting the program.
 
 ## At a glance
 
 | Group                         | Variables                                                                                           | Who needs them                     |
 | ----------------------------- | --------------------------------------------------------------------------------------------------- | ---------------------------------- |
 | Running a project             | `PROJECT_PATH`, `ECS_LOG_DIR`                                                                       | everyone                           |
-| Hot reload                    | `PILL_HOT_RELOADING`, `PILL_FUNCTION_HOT_PATCHING`, `PILL_ASSETS_HOT_RELOADING`, `PILL_WATCH_DEBOUNCE_MS`, `PILL_CARGO_TIMINGS` | development mode                   |
+| Overriding a project setting  | `PILL__<ENTRY>__<GROUP>__<KEY>`, for example `PILL__HOST__RENDERER`                                 | anyone tuning one run              |
+| Hot reload                    | `PILL__HOST__HOT_RELOADING`, `PILL__HOST__FUNCTION_HOT_PATCHING`, `PILL__HOST__ASSETS_HOT_RELOADING`, `PILL_WATCH_DEBOUNCE_MS`, `PILL_CARGO_TIMINGS` | development mode                   |
 | Rendering                     | `PILL_PRESENT_MODE`, `PILL_GPU_PROFILE`, `PILL_SLANGC`                                              | windowed runs, shader work         |
 | Editor                        | `PILL_EDITOR_*`, `LOCALAPPDATA`, `XDG_STATE_HOME`                                                    | editor work and editor tests       |
 | C# projects                   | `PILL_CSHARP_CONFIGURATION`, `PILL_WAIT_FOR_MANAGED_DEBUGGER`, `DOTNET_ROOT`, `ECS_DOTNET_HOSTFXR`   | C# projects                        |
@@ -25,21 +26,21 @@ Set it in the terminal before you start the program. The value then applies to e
 
 ```powershell
 $env:PROJECT_PATH = "../examples/my_project"     # set
-$env:PILL_FUNCTION_HOT_PATCHING = "0"            # set a switch off
-Remove-Item Env:PILL_FUNCTION_HOT_PATCHING       # remove it again
+$env:PILL__HOST__FUNCTION_HOT_PATCHING = "0"  # set a switch off
+Remove-Item Env:PILL__HOST__FUNCTION_HOT_PATCHING  # remove it again
 ```
 ```cmd
 REM set
 set PROJECT_PATH=../examples/my_project
 REM set a switch off
-set PILL_FUNCTION_HOT_PATCHING=0
+set PILL__HOST__FUNCTION_HOT_PATCHING=0
 REM remove it again
-set PILL_FUNCTION_HOT_PATCHING=
+set PILL__HOST__FUNCTION_HOT_PATCHING=
 ```
 ```bash
 export PROJECT_PATH="../examples/my_project"     # set
-export PILL_FUNCTION_HOT_PATCHING="0"            # set a switch off
-unset PILL_FUNCTION_HOT_PATCHING                 # remove it again
+export PILL__HOST__FUNCTION_HOT_PATCHING="0"  # set a switch off
+unset PILL__HOST__FUNCTION_HOT_PATCHING  # remove it again
 ```
 
 Pill reads most variables once, at startup. A host that is already running does not notice a change, so restart it after you set one.
@@ -50,12 +51,39 @@ On/off switches do not all accept the same values. Each table below says which r
 
 | Rule                     | Means on                                         | Means off                                     |
 | ------------------------ | ------------------------------------------------ | --------------------------------------------- |
+| **a settings flag**      | `1`, `true`, `yes` or `on`, or no variable at all | `0`, `false`, `no` or `off` (any case, spaces trimmed) |
 | **on unless turned off** | unset, or any other value                        | `0`, `false`, `no` or `off` (any case, spaces trimmed) |
 | **not zero**             | any non-empty value except `0`                   | unset, empty, or `0`                          |
 | **exactly `1`**          | only the value `1`                               | anything else                                 |
 | **set at all**           | the variable exists, whatever its value          | the variable does not exist                   |
 
-> **Example:** `PILL_HOT_RELOADING=off` turns the source watcher off, because the hot reload switches follow "on unless turned off". `PILL_SECOND_VIEW=yes` does nothing, because that switch follows "exactly `1`".
+A **settings flag** is a variable that overrides a `project_settings.yaml` boolean. It accepts only those six
+words: any other value is reported as a problem and the setting keeps its declared default.
+
+> **Example:** `PILL__HOST__HOT_RELOADING=off` turns the source watcher off, and `PILL__HOST__HOT_RELOADING=1`
+> leaves it on. `PILL__HOST__HOT_RELOADING=0` and `PILL__HOST__HOT_RELOADING=false` do the same thing.
+> `PILL_SECOND_VIEW=yes` does nothing, because that switch follows "exactly `1`".
+
+## Which variables override a project setting?
+
+Every setting in `project_settings.yaml` has an environment variable that overrides it. The name is built from
+the setting's path: `PILL__<ENTRY>__<GROUP>__<KEY>`, with two underscores between the parts and no group when
+the key has none.
+
+| Setting in the file                          | Variable                                  |
+| -------------------------------------------- | ----------------------------------------- |
+| `host.renderer`                              | `PILL__HOST__RENDERER`                    |
+| `host.hot_reloading`                         | `PILL__HOST__HOT_RELOADING`               |
+| `modules.pill_physics.physics.gravity_y`     | `PILL__PILL_PHYSICS__PHYSICS__GRAVITY_Y`  |
+| `modules.pill_physics.build.debug_shapes`    | `PILL__PILL_PHYSICS__BUILD__DEBUG_SHAPES` |
+
+The variable wins over both settings files, which is the last layer of the order described in
+[hosting.md](../levels/hosting/hosting.md#configuration). A name that matches no declared setting is reported
+as a warning, with the closest declared setting suggested; `host.strict_settings: true` turns that warning into
+an error. A value of the wrong type, or outside the range the setting declares, is reported the same way.
+
+> **Example:** `PILL__HOST__HOT_RELOADING=0` in the terminal turns the source watcher off for that run, without
+> editing any file.
 
 ## Which variables does every run use?
 
@@ -66,13 +94,13 @@ On/off switches do not all accept the same values. Each table below says which r
 
 ## Which variables control hot reload?
 
-These apply to development mode: `pill_standalone` with the default `development` feature, and the editor. The host prints all three switches in one `the hot reload switches` line at startup, so the log shows which ones were on.
+These apply to development mode: `pill_standalone` with the default `development` feature, and the editor. The three are settings of the `host:` entry, so the same values can be written in `project_settings.yaml`. The host prints all of them, and the renderer setting, in one `the hot reload switches` line at startup, so the log shows which ones were on.
 
 | Variable                     | Accepted values                  | What it does                                                                                       |
 | ---------------------------- | -------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `PILL_HOT_RELOADING`         | on unless turned off             | The source watcher. Off: a code edit is not noticed until the host restarts                        |
-| `PILL_FUNCTION_HOT_PATCHING` | on unless turned off             | Hot patching. Off: an edit to a function body rebuilds and reloads the module instead of patching the function, so a debugger breakpoint in that function stays bound |
-| `PILL_ASSETS_HOT_RELOADING`  | on unless turned off             | The asset and `.hlsl` shader watchers. Off: an asset or shader edit is not reimported; the shader cook at startup still runs |
+| `PILL__HOST__HOT_RELOADING`         | a settings flag (`1`/`0`)        | The source watcher. Off: a code edit is not noticed until the host restarts                        |
+| `PILL__HOST__FUNCTION_HOT_PATCHING` | a settings flag (`1`/`0`)        | Hot patching. Off: an edit to a function body rebuilds and reloads the module instead of patching the function, so a debugger breakpoint in that function stays bound |
+| `PILL__HOST__ASSETS_HOT_RELOADING`  | a settings flag (`1`/`0`)        | The asset and `.hlsl` shader watchers. Off: an asset or shader edit is not reimported; the shader cook at startup still runs |
 | `PILL_WATCH_DEBOUNCE_MS`     | milliseconds; default `60`       | How long the file watcher waits after a change before it acts, so one save that writes several files triggers one rebuild. Raise it if your editor saves in several steps |
 | `PILL_CARGO_TIMINGS`         | set at all                       | Adds `--timings` to the host's builds, so `Reload analytics` lists the crates Cargo rebuilt and their times. Makes every build slower |
 
@@ -146,8 +174,9 @@ One more variable matters without being Pill's own: a shipping build must not in
 ## Where is this in the code?
 
 - `modules/hosting/pill_development_host/src/config.rs` - the hot reload switches, `PILL_CARGO_TIMINGS` and `PILL_CSHARP_CONFIGURATION`.
+- `modules/engine/pill_engine_core/src/settings/project.rs` - the `PILL__` name a setting's override uses, and the resolution order.
 - `modules/hosting/pill_development_host/src/watchers/shared.rs` - `PILL_WATCH_DEBOUNCE_MS`.
-- `modules/extensions/pill_master_renderer/modules/runtime/gpu/src/surface.rs` and `profiler.rs` - `PILL_PRESENT_MODE` and `PILL_GPU_PROFILE`.
+- `modules/extensions/rendering/pill_renderer/modules/runtime/src/surface.rs` and `profiler.rs` - `PILL_PRESENT_MODE` and `PILL_GPU_PROFILE`.
 - `modules/editor/pill_editor/src/` and `modules/editor/pill_editor_core/src/` - the `PILL_EDITOR_*` switches and the state folder.
 - `modules/csharp/pill_csharp_bridge/src/csharp_runtime.rs` and `modules/csharp/pill_csharp_runtime/src/LoaderInterop.cs` - the .NET variables.
 - `modules/engine/pill_engine_core/src/config.rs` - `ECS_SLICE_SIZE`.
