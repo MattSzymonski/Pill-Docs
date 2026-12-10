@@ -4,14 +4,14 @@ This document proposes the target architecture of Pill's renderer. Its central i
 
 This is a considered proposal, not a first sketch: brainstorming and research into how current engines and GPUs render stand behind it ([appendix 1](#appendix-1-evidence-from-other-engines), [appendix 2](#appendix-2-rendering-trends)). It aims for an architecture that meets these requirements:
 
-## Archtecture requirementes
+## 0.1 Archtecture requirements
 
 - is as fast as possible for a general-purpose engine, which can't assume what its scenes contain;
 - is extensible at its first level: projects can customise the rendering pipeline, and advanced vendor technologies, such as NVIDIA's DLSS and hardware ray tracing, can be integrated as layers on top;
 - stays as backend-agnostic as possible, with wgpu at its core;
 - shares its rendering logic with a minimal software rasteriser for devices with no GPU, such as the ESP32.
 
-## How to read it
+## 0.2 How to read it
 
 The document covers:
 
@@ -35,7 +35,7 @@ It is written for programmers who know general game-engine and GPU ideas but not
 - Every option and open topic states its **Platforms**: *all* (every target, the ESP32 included), *all GPU backends* (Vulkan, DirectX 12, Metal and WebGPU in browsers) or *native GPU backends* (the same without browsers).
 - Two appendices give background: [evidence from other engines](#appendix-1-evidence-from-other-engines) and [current rendering trends](#appendix-2-rendering-trends).
 
-## Reference example
+## 0.3 Reference example
 
 To make things concrete, the document keeps returning to one scene, a small town:
 
@@ -88,7 +88,7 @@ Every view writes the slots it can see into a list, and drawing reads matrices t
 
 The design in nine principles, each linked to the sections that carry it out.
 
-**Note:** keep the [reference example](#reference-example) in mind while reading. The principles below and the rest of the document keep returning to it, and the glossary shows each term "In the town".
+**Note:** keep the [reference example](#03-reference-example) in mind while reading. The principles below and the rest of the document keep returning to it, and the glossary shows each term "In the town".
 
 1. **Per-frame cost follows what changed, not what exists.** Each drawable owns a fixed slot in one GPU array of matrices, so a car that moved costs one matrix write and a building that didn't move costs nothing. Grouping, sorting and GPU resource lookups run only when something is added, removed or changes its appearance ([5.1](#51-scene-data), [5.2](#52-keeping-in-sync-with-the-ecs)).
 2. **The ECS stays the only source of truth.** The renderer's data is a derived copy that can be rebuilt from the ECS at any time ([5.2](#52-keeping-in-sync-with-the-ecs)).
