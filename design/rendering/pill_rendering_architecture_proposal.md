@@ -4,7 +4,7 @@ This document proposes the target architecture of Pill's renderer. Its central i
 
 This is a considered proposal, not a first sketch: brainstorming and research into how current engines and GPUs render stand behind it ([appendix 1](#appendix-1-evidence-from-other-engines), [appendix 2](#appendix-2-rendering-trends)). It aims for an architecture that meets these requirements:
 
-## 0.1 Archtecture requirements
+## 0.1 Architecture requirements
 
 - is as fast as possible for a general-purpose engine, which can't assume what its scenes contain;
 - is extensible at its first level: projects can customise the rendering pipeline, and advanced vendor technologies, such as NVIDIA's DLSS and hardware ray tracing, can be integrated as layers on top;
