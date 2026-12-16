@@ -1,0 +1,441 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="3630" height="1898" viewBox="0 0 3630 1898" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">
+<defs><marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#222"/></marker><marker id="seq" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#8a8a8a"/></marker></defs>
+<rect width="3630" height="1898" fill="#ffffff"/>
+<rect x="10" y="164" width="3610" height="349" fill="#f7f8fa"/>
+<text x="22" y="190" font-size="15" font-weight="bold" fill="#222">CPU heap</text>
+<text x="22" y="210" font-size="12" fill="#444">ECS and assets,</text>
+<text x="22" y="226" font-size="12" fill="#444">engine-owned</text>
+<rect x="10" y="577" width="3610" height="259" fill="#eef1f4"/>
+<text x="22" y="603" font-size="15" font-weight="bold" fill="#222">CPU heap</text>
+<text x="22" y="623" font-size="12" fill="#444">renderer module: retained</text>
+<text x="22" y="639" font-size="12" fill="#444">(dropped on reload,</text>
+<text x="22" y="655" font-size="12" fill="#444">device loss) + frame</text>
+<text x="22" y="671" font-size="12" fill="#444">locals</text>
+<rect x="10" y="900" width="3610" height="349" fill="#f7f8fa"/>
+<text x="22" y="926" font-size="15" font-weight="bold" fill="#222">GPU memory</text>
+<text x="22" y="946" font-size="12" fill="#444">buffers</text>
+<rect x="10" y="1313" width="3610" height="123" fill="#eef1f4"/>
+<text x="22" y="1339" font-size="15" font-weight="bold" fill="#222">GPU command stream</text>
+<text x="22" y="1359" font-size="12" fill="#444">per camera view,</text>
+<text x="22" y="1375" font-size="12" fill="#444">recording order →</text>
+<rect x="10" y="1500" width="3610" height="212" fill="#f7f8fa"/>
+<text x="22" y="1526" font-size="15" font-weight="bold" fill="#222">GPU memory</text>
+<text x="22" y="1546" font-size="12" fill="#444">textures, render targets</text>
+<text x="20" y="32" font-size="20" font-weight="bold" fill="#111" text-anchor="start">Rendering v1 · dynamic diagram: one frame of prepass → lit opaque → tonemap → lens → swapchain</text>
+<text x="20" y="54" font-size="12" font-weight="normal" fill="#555" text-anchor="start">proposal: MattSzymonski/Pill-Docs design/rendering · Pill-Gold sizes · Bistro: 1591 drawables = 1591 bins, 132 materials, 405 textures, ~102 lights, 1920×1080 · steady state: nothing moves, the camera moves</text>
+<rect x="20" y="65" width="62" height="15" rx="3" fill="#c62828"/>
+<text x="51.0" y="76" font-size="10" font-weight="bold" fill="#fff" text-anchor="middle">↑ frame</text>
+<text x="90" y="76" font-size="12" font-weight="bold" fill="#222" text-anchor="start">≤ 6.2 KiB visible list + 192 B camera + ≈ 1.4 KiB light block + 4.8 KiB local lights + 27 KiB clusters + light numbers ≈ 39.6 KiB · instances moved × 48 B = 0 B</text>
+<rect x="20" y="85" width="62" height="15" rx="3" fill="#d76b00"/>
+<text x="51.0" y="96" font-size="10" font-weight="bold" fill="#fff" text-anchor="middle">↑ load</text>
+<text x="90" y="96" font-size="12" font-weight="bold" fill="#222" text-anchor="start">instances 74.6 KiB × (K + 1) · mesh 56 B/vertex + 4 B/index · textures 4 B/px · materials 8.3 KiB</text>
+<rect x="20" y="105" width="62" height="15" rx="3" fill="#7b2fa3"/>
+<text x="51.0" y="116" font-size="10" font-weight="bold" fill="#fff" text-anchor="middle">random</text>
+<text x="90" y="116" font-size="12" font-weight="bold" fill="#222" text-anchor="start">moved × 3 lines (slot_of_entity, CPU copy, bounds) + added × 1 bin probe = 0 B</text>
+<rect x="20" y="125" width="62" height="15" rx="3" fill="#2e7d32"/>
+<text x="51.0" y="136" font-size="10" font-weight="bold" fill="#fff" text-anchor="middle">loop</text>
+<text x="90" y="136" font-size="12" font-weight="bold" fill="#222" text-anchor="start">CPU 2 × 24.9 KiB entity lists + 24.9 KiB ticks + 37.3 KiB bounds + 6.2 KiB visible = 118.2 KiB · GPU 7.9 + 23.7 + 31.6 + 23.7 = 87 MiB</text>
+<rect x="240" y="178" width="290" height="95" rx="8" fill="#e4f3e4" stroke="#3a7a3a" stroke-width="1.6"/>
+<text x="385.0" y="200" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">archetype tables</text>
+<text x="385.0" y="218" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[ECS · Vec&lt;Entity&gt; 16 B per table]</text>
+<line x1="240" y1="227" x2="530" y2="227" stroke="#3a7a3a" stroke-width="1"/>
+<rect x="250" y="228" width="62" height="15" rx="3" fill="#2e7d32"/>
+<text x="281.0" y="239" font-size="10" font-weight="bold" fill="#fff" text-anchor="middle">loop</text>
+<text x="320" y="239" font-size="11" font-weight="bold" fill="#2e7d32" text-anchor="start">1591 × 16 B = 24.9 KiB entity</text>
+<text x="320" y="255" font-size="11" font-weight="bold" fill="#2e7d32" text-anchor="start">  list read</text>
+<rect x="240" y="299" width="290" height="95" rx="8" fill="#e4f3e4" stroke="#3a7a3a" stroke-width="1.6"/>
+<text x="385.0" y="321" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">TransformComponent</text>
+<text x="385.0" y="339" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[column · 40 B + ComponentTicks 8 B]</text>
+<line x1="240" y1="348" x2="530" y2="348" stroke="#3a7a3a" stroke-width="1"/>
+<rect x="250" y="349" width="62" height="15" rx="3" fill="#2e7d32"/>
+<text x="281.0" y="360" font-size="10" font-weight="bold" fill="#fff" text-anchor="middle">loop</text>
+<text x="320" y="360" font-size="11" font-weight="bold" fill="#2e7d32" text-anchor="start">1591 × 8 B ticks = 12.4 KiB ·</text>
+<text x="320" y="376" font-size="11" font-weight="bold" fill="#2e7d32" text-anchor="start">  moved × 40 B (Bistro 0)</text>
+<rect x="240" y="420" width="290" height="79" rx="8" fill="#e4f3e4" stroke="#3a7a3a" stroke-width="1.6"/>
+<text x="385.0" y="442" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">MeshRendererComponent</text>
+<text x="385.0" y="460" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[column · ComponentTicks 8 B]</text>
+<line x1="240" y1="469" x2="530" y2="469" stroke="#3a7a3a" stroke-width="1"/>
+<rect x="250" y="470" width="62" height="15" rx="3" fill="#2e7d32"/>
+<text x="281.0" y="481" font-size="10" font-weight="bold" fill="#fff" text-anchor="middle">loop</text>
+<text x="320" y="481" font-size="11" font-weight="bold" fill="#2e7d32" text-anchor="start">1591 × 8 B ticks = 12.4 KiB</text>
+<rect x="558" y="178" width="300" height="53" rx="8" fill="#fff0d6" stroke="#b07a1e" stroke-width="1.6"/>
+<text x="708.0" y="200" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">Mesh, Material, Texture</text>
+<text x="708.0" y="218" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[assets · pill_rendering]</text>
+<rect x="1542" y="178" width="270" height="53" rx="8" fill="#e4f3e4" stroke="#3a7a3a" stroke-width="1.6"/>
+<text x="1677.0" y="200" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">CameraComponent</text>
+<text x="1677.0" y="218" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[ECS component]</text>
+<rect x="1840" y="178" width="330" height="71" rx="8" fill="#e4f3e4" stroke="#3a7a3a" stroke-width="1.6"/>
+<text x="2005.0" y="200" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">PointLight, SpotLight,</text>
+<text x="2005.0" y="218" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">  DirectionalLight</text>
+<text x="2005.0" y="236" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[ECS components · ~102]</text>
+<rect x="2496" y="178" width="816" height="53" rx="8" fill="#fff0d6" stroke="#b07a1e" stroke-width="1.6"/>
+<text x="2904.0" y="200" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">pill.pbr.pipeline</text>
+<text x="2904.0" y="218" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[RenderingPipeline asset → pass assets]</text>
+<rect x="240" y="591" width="290" height="95" rx="8" fill="#efe3fa" stroke="#7444a0" stroke-width="1.6"/>
+<text x="385.0" y="613" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">saved entity lists</text>
+<text x="385.0" y="631" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[Vec&lt;Entity&gt; per table]</text>
+<line x1="240" y1="640" x2="530" y2="640" stroke="#7444a0" stroke-width="1"/>
+<rect x="250" y="641" width="62" height="15" rx="3" fill="#2e7d32"/>
+<text x="281.0" y="652" font-size="10" font-weight="bold" fill="#fff" text-anchor="middle">loop</text>
+<text x="320" y="652" font-size="11" font-weight="bold" fill="#2e7d32" text-anchor="start">1591 × 16 B = 24.9 KiB</text>
+<text x="320" y="668" font-size="11" font-weight="bold" fill="#2e7d32" text-anchor="start">  compared</text>
+<rect x="240" y="712" width="290" height="53" rx="8" fill="#efe3fa" stroke="#7444a0" stroke-width="1.6"/>
+<text x="385.0" y="734" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">tick ring</text>
+<text x="385.0" y="752" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[K × Tick 4 B]</text>
+<rect x="558" y="591" width="300" height="95" rx="8" fill="#efe3fa" stroke="#7444a0" stroke-width="1.6"/>
+<text x="708.0" y="613" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">bin map</text>
+<text x="708.0" y="631" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[HashMap&lt;BinKey, bin&gt;]</text>
+<line x1="558" y1="640" x2="858" y2="640" stroke="#7444a0" stroke-width="1"/>
+<rect x="568" y="641" width="62" height="15" rx="3" fill="#7b2fa3"/>
+<text x="599.0" y="652" font-size="10" font-weight="bold" fill="#fff" text-anchor="middle">random</text>
+<text x="638" y="652" font-size="11" font-weight="bold" fill="#7b2fa3" text-anchor="start">added × 1 probe (Bistro 0 per</text>
+<text x="638" y="668" font-size="11" font-weight="bold" fill="#7b2fa3" text-anchor="start">  frame)</text>
+<rect x="558" y="712" width="300" height="110" rx="8" fill="#efe3fa" stroke="#7444a0" stroke-width="1.6"/>
+<text x="708.0" y="734" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">bins</text>
+<text x="708.0" y="752" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[Vec, sorted · static + dynamic range</text>
+<text x="708.0" y="767" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">  each]</text>
+<line x1="558" y1="776" x2="858" y2="776" stroke="#7444a0" stroke-width="1"/>
+<rect x="568" y="777" width="62" height="15" rx="3" fill="#2e7d32"/>
+<text x="599.0" y="788" font-size="10" font-weight="bold" fill="#fff" text-anchor="middle">loop</text>
+<text x="638" y="788" font-size="11" font-weight="bold" fill="#2e7d32" text-anchor="start">1591 bins × 2 passes = 3182</text>
+<text x="638" y="804" font-size="11" font-weight="bold" fill="#2e7d32" text-anchor="start">  draws</text>
+<rect x="886" y="591" width="300" height="79" rx="8" fill="#efe3fa" stroke="#7444a0" stroke-width="1.6"/>
+<text x="1036.0" y="613" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">slot_of_entity</text>
+<text x="1036.0" y="631" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[Vec · slot u32 + generation u32]</text>
+<line x1="886" y1="640" x2="1186" y2="640" stroke="#7444a0" stroke-width="1"/>
+<rect x="896" y="641" width="62" height="15" rx="3" fill="#7b2fa3"/>
+<text x="927.0" y="652" font-size="10" font-weight="bold" fill="#fff" text-anchor="middle">random</text>
+<text x="966" y="652" font-size="11" font-weight="bold" fill="#7b2fa3" text-anchor="start">moved × ≥ 64 B (Bistro 0)</text>
+<rect x="886" y="696" width="300" height="79" rx="8" fill="#efe3fa" stroke="#7444a0" stroke-width="1.6"/>
+<text x="1036.0" y="718" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">CPU copy</text>
+<text x="1036.0" y="736" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[Vec · 48 B × 1591 slots]</text>
+<line x1="886" y1="745" x2="1186" y2="745" stroke="#7444a0" stroke-width="1"/>
+<rect x="896" y="746" width="62" height="15" rx="3" fill="#7b2fa3"/>
+<text x="927.0" y="757" font-size="10" font-weight="bold" fill="#fff" text-anchor="middle">random</text>
+<text x="966" y="757" font-size="11" font-weight="bold" fill="#7b2fa3" text-anchor="start">moved × 48 B write (Bistro 0)</text>
+<rect x="1214" y="591" width="300" height="79" rx="8" fill="#efe3fa" stroke="#7444a0" stroke-width="1.6"/>
+<text x="1364.0" y="613" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">bounds</text>
+<text x="1364.0" y="631" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[Vec · 24 B × 1591 slots]</text>
+<line x1="1214" y1="640" x2="1514" y2="640" stroke="#7444a0" stroke-width="1"/>
+<rect x="1224" y="641" width="62" height="15" rx="3" fill="#2e7d32"/>
+<text x="1255.0" y="652" font-size="10" font-weight="bold" fill="#fff" text-anchor="middle">loop</text>
+<text x="1294" y="652" font-size="11" font-weight="bold" fill="#2e7d32" text-anchor="start">1591 × 24 B = 37.3 KiB per view</text>
+<rect x="1214" y="696" width="300" height="95" rx="8" fill="#ffffff" stroke="#707070" stroke-width="1.6" stroke-dasharray="6 4"/>
+<text x="1364.0" y="718" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">visible lists</text>
+<text x="1364.0" y="736" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[Vec&lt;u32&gt; · bin sections · per view]</text>
+<line x1="1214" y1="745" x2="1514" y2="745" stroke="#707070" stroke-width="1"/>
+<rect x="1224" y="746" width="62" height="15" rx="3" fill="#2e7d32"/>
+<text x="1255.0" y="757" font-size="10" font-weight="bold" fill="#fff" text-anchor="middle">loop</text>
+<text x="1294" y="757" font-size="11" font-weight="bold" fill="#2e7d32" text-anchor="start">≤ 1591 × 4 B = 6.2 KiB write</text>
+<text x="1294" y="773" font-size="11" font-weight="bold" fill="#2e7d32" text-anchor="start">  per view</text>
+<rect x="1542" y="591" width="270" height="53" rx="8" fill="#ffffff" stroke="#707070" stroke-width="1.6" stroke-dasharray="6 4"/>
+<text x="1677.0" y="613" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">camera matrices</text>
+<text x="1677.0" y="631" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[per view]</text>
+<rect x="1840" y="591" width="330" height="53" rx="8" fill="#ffffff" stroke="#707070" stroke-width="1.6" stroke-dasharray="6 4"/>
+<text x="2005.0" y="613" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">light block</text>
+<text x="2005.0" y="631" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[≤ 4 directional + ambient]</text>
+<rect x="1840" y="670" width="330" height="53" rx="8" fill="#ffffff" stroke="#707070" stroke-width="1.6" stroke-dasharray="6 4"/>
+<text x="2005.0" y="692" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">local light list</text>
+<text x="2005.0" y="710" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[Vec · ~102]</text>
+<rect x="1840" y="749" width="330" height="53" rx="8" fill="#ffffff" stroke="#707070" stroke-width="1.6" stroke-dasharray="6 4"/>
+<text x="2005.0" y="771" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">cluster arrays</text>
+<text x="2005.0" y="789" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[16 × 9 × 24 = 3456 clusters]</text>
+<rect x="2496" y="591" width="528" height="53" rx="8" fill="#efe3fa" stroke="#7444a0" stroke-width="1.6"/>
+<text x="2760.0" y="613" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">render chain</text>
+<text x="2760.0" y="631" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[passes sorted by order]</text>
+<rect x="3340" y="591" width="270" height="53" rx="8" fill="#ffffff" stroke="#707070" stroke-width="1.6" stroke-dasharray="6 4"/>
+<text x="3475.0" y="613" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">SurfaceTexture</text>
+<text x="3475.0" y="631" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[frame local]</text>
+<rect x="3340" y="670" width="270" height="53" rx="8" fill="#ffffff" stroke="#707070" stroke-width="1.6" stroke-dasharray="6 4"/>
+<text x="3475.0" y="692" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">CommandEncoder</text>
+<text x="3475.0" y="710" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[frame local]</text>
+<rect x="3340" y="749" width="270" height="53" rx="8" fill="#efe3fa" stroke="#7444a0" stroke-width="1.6"/>
+<text x="3475.0" y="771" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">Queue</text>
+<text x="3475.0" y="789" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[submit → present]</text>
+<rect x="558" y="914" width="300" height="95" rx="8" fill="#e7ecef" stroke="#4d6776" stroke-width="1.6"/>
+<text x="708.0" y="936" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">mesh buffers + material params</text>
+<text x="708.0" y="954" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[VERTEX 56 B · INDEX u32 · UNIFORM 64 B]</text>
+<line x1="558" y1="963" x2="858" y2="963" stroke="#4d6776" stroke-width="1"/>
+<rect x="568" y="964" width="62" height="15" rx="3" fill="#d76b00"/>
+<text x="599.0" y="975" font-size="10" font-weight="bold" fill="#fff" text-anchor="middle">↑ load</text>
+<text x="638" y="975" font-size="11" font-weight="bold" fill="#d76b00" text-anchor="start">56 B/vertex + 4 B/index × 1591</text>
+<text x="638" y="991" font-size="11" font-weight="bold" fill="#d76b00" text-anchor="start">  meshes · 132 × 64 B = 8.3 KiB</text>
+<rect x="886" y="914" width="300" height="131" rx="8" fill="#efe3fa" stroke="#7444a0" stroke-width="1.6"/>
+<text x="1036.0" y="936" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">instance buffer</text>
+<text x="1036.0" y="954" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[STORAGE · 48 B × 1591 slots]</text>
+<line x1="886" y1="963" x2="1186" y2="963" stroke="#7444a0" stroke-width="1"/>
+<rect x="896" y="964" width="62" height="15" rx="3" fill="#c62828"/>
+<text x="927.0" y="975" font-size="10" font-weight="bold" fill="#fff" text-anchor="middle">↑ frame</text>
+<text x="966" y="975" font-size="11" font-weight="bold" fill="#c62828" text-anchor="start">moved × 48 B + changed static</text>
+<text x="966" y="991" font-size="11" font-weight="bold" fill="#c62828" text-anchor="start">  runs = 0 B (Bistro)</text>
+<rect x="896" y="1000" width="62" height="15" rx="3" fill="#d76b00"/>
+<text x="927.0" y="1011" font-size="10" font-weight="bold" fill="#fff" text-anchor="middle">↑ load</text>
+<text x="966" y="1011" font-size="11" font-weight="bold" fill="#d76b00" text-anchor="start">1591 × 48 B = 74.6 KiB × (K +</text>
+<text x="966" y="1027" font-size="11" font-weight="bold" fill="#d76b00" text-anchor="start">  1)</text>
+<rect x="886" y="1071" width="300" height="95" rx="8" fill="#efe3fa" stroke="#7444a0" stroke-width="1.6" stroke-dasharray="6 4"/>
+<text x="1036.0" y="1093" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">previous-matrix array</text>
+<text x="1036.0" y="1111" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[STORAGE · 48 B × dynamic slots]</text>
+<line x1="886" y1="1120" x2="1186" y2="1120" stroke="#7444a0" stroke-width="1"/>
+<rect x="896" y="1121" width="62" height="15" rx="3" fill="#c62828"/>
+<text x="927.0" y="1132" font-size="10" font-weight="bold" fill="#fff" text-anchor="middle">↑ frame</text>
+<text x="966" y="1132" font-size="11" font-weight="bold" fill="#c62828" text-anchor="start">dynamic slots × 48 B = 0 B</text>
+<text x="966" y="1148" font-size="11" font-weight="bold" fill="#c62828" text-anchor="start">  (Bistro)</text>
+<rect x="1214" y="914" width="300" height="79" rx="8" fill="#efe3fa" stroke="#7444a0" stroke-width="1.6"/>
+<text x="1364.0" y="936" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">visible-list buffer</text>
+<text x="1364.0" y="954" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[VERTEX, per instance · u32 · per view]</text>
+<line x1="1214" y1="963" x2="1514" y2="963" stroke="#7444a0" stroke-width="1"/>
+<rect x="1224" y="964" width="62" height="15" rx="3" fill="#c62828"/>
+<text x="1255.0" y="975" font-size="10" font-weight="bold" fill="#fff" text-anchor="middle">↑ frame</text>
+<text x="1294" y="975" font-size="11" font-weight="bold" fill="#c62828" text-anchor="start">≤ 1591 × 4 B = 6.2 KiB per view</text>
+<rect x="1542" y="914" width="270" height="95" rx="8" fill="#efe3fa" stroke="#7444a0" stroke-width="1.6"/>
+<text x="1677.0" y="936" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">camera + engine params</text>
+<text x="1677.0" y="954" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[UNIFORM 144 B + 48 B]</text>
+<line x1="1542" y1="963" x2="1812" y2="963" stroke="#7444a0" stroke-width="1"/>
+<rect x="1552" y="964" width="62" height="15" rx="3" fill="#c62828"/>
+<text x="1583.0" y="975" font-size="10" font-weight="bold" fill="#fff" text-anchor="middle">↑ frame</text>
+<text x="1622" y="975" font-size="11" font-weight="bold" fill="#c62828" text-anchor="start">144 B + 48 B = 192 B per</text>
+<text x="1622" y="991" font-size="11" font-weight="bold" fill="#c62828" text-anchor="start">  view</text>
+<rect x="1840" y="914" width="330" height="95" rx="8" fill="#efe3fa" stroke="#7444a0" stroke-width="1.6"/>
+<text x="2005.0" y="936" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">light block</text>
+<text x="2005.0" y="954" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[UNIFORM]</text>
+<line x1="1840" y1="963" x2="2170" y2="963" stroke="#7444a0" stroke-width="1"/>
+<rect x="1850" y="964" width="62" height="15" rx="3" fill="#c62828"/>
+<text x="1881.0" y="975" font-size="10" font-weight="bold" fill="#fff" text-anchor="middle">↑ frame</text>
+<text x="1920" y="975" font-size="11" font-weight="bold" fill="#c62828" text-anchor="start">≤ 4 × (32 B + 4 cascades × 80 B) +</text>
+<text x="1920" y="991" font-size="11" font-weight="bold" fill="#c62828" text-anchor="start">  16 B ≈ 1.4 KiB</text>
+<rect x="1840" y="1035" width="330" height="79" rx="8" fill="#efe3fa" stroke="#7444a0" stroke-width="1.6"/>
+<text x="2005.0" y="1057" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">local light list</text>
+<text x="2005.0" y="1075" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[STORAGE · 3 × vec4 per light]</text>
+<line x1="1840" y1="1084" x2="2170" y2="1084" stroke="#7444a0" stroke-width="1"/>
+<rect x="1850" y="1085" width="62" height="15" rx="3" fill="#c62828"/>
+<text x="1881.0" y="1096" font-size="10" font-weight="bold" fill="#fff" text-anchor="middle">↑ frame</text>
+<text x="1920" y="1096" font-size="11" font-weight="bold" fill="#c62828" text-anchor="start">~102 × 48 B = 4.8 KiB</text>
+<rect x="1840" y="1140" width="330" height="95" rx="8" fill="#efe3fa" stroke="#7444a0" stroke-width="1.6"/>
+<text x="2005.0" y="1162" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">cluster arrays</text>
+<text x="2005.0" y="1180" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[STORAGE · offset + count, light numbers]</text>
+<line x1="1840" y1="1189" x2="2170" y2="1189" stroke="#7444a0" stroke-width="1"/>
+<rect x="1850" y="1190" width="62" height="15" rx="3" fill="#c62828"/>
+<text x="1881.0" y="1201" font-size="10" font-weight="bold" fill="#fff" text-anchor="middle">↑ frame</text>
+<text x="1920" y="1201" font-size="11" font-weight="bold" fill="#c62828" text-anchor="start">3456 × 8 B = 27 KiB + light numbers</text>
+<text x="1920" y="1217" font-size="11" font-weight="bold" fill="#c62828" text-anchor="start">  Σ × 4 B</text>
+<rect x="3052" y="914" width="260" height="79" rx="8" fill="#e7ecef" stroke="#4d6776" stroke-width="1.6"/>
+<text x="3182.0" y="936" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">tonemap params</text>
+<text x="3182.0" y="954" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[UNIFORM 64 B]</text>
+<line x1="3052" y1="963" x2="3312" y2="963" stroke="#4d6776" stroke-width="1"/>
+<rect x="3062" y="964" width="62" height="15" rx="3" fill="#d76b00"/>
+<text x="3093.0" y="975" font-size="10" font-weight="bold" fill="#fff" text-anchor="middle">↑ load</text>
+<text x="3132" y="975" font-size="11" font-weight="bold" fill="#d76b00" text-anchor="start">64 B per pass build</text>
+<rect x="240" y="1327" width="290" height="53" rx="8" fill="#e7ecef" stroke="#4d6776" stroke-width="1.6" stroke-dasharray="6 4"/>
+<text x="385.0" y="1349" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">cascades, spot + point shadows</text>
+<text x="385.0" y="1367" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[depth only · per shadow view]</text>
+<rect x="558" y="1327" width="956" height="79" rx="8" fill="#e7ecef" stroke="#4d6776" stroke-width="1.6"/>
+<text x="1036.0" y="1349" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">prepass</text>
+<text x="1036.0" y="1367" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[opaque bins · Less, depth write · 1 draw per bin]</text>
+<line x1="558" y1="1376" x2="1514" y2="1376" stroke="#4d6776" stroke-width="1"/>
+<rect x="568" y="1377" width="62" height="15" rx="3" fill="#2e7d32"/>
+<text x="599.0" y="1388" font-size="10" font-weight="bold" fill="#fff" text-anchor="middle">loop</text>
+<text x="638" y="1388" font-size="11" font-weight="bold" fill="#2e7d32" text-anchor="start">GPU: depth 4 B/px write = 7.9 MiB · +7.9 MiB per surface-data output read later</text>
+<rect x="1542" y="1327" width="270" height="53" rx="8" fill="#e7ecef" stroke="#4d6776" stroke-width="1.6" stroke-dasharray="6 4"/>
+<text x="1677.0" y="1349" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">RT shadows, SSAO, SSR</text>
+<text x="1677.0" y="1367" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[read depth + normal-roughness]</text>
+<rect x="1840" y="1327" width="628" height="79" rx="8" fill="#e7ecef" stroke="#4d6776" stroke-width="1.6"/>
+<text x="2154.0" y="1349" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">lit opaque</text>
+<text x="2154.0" y="1367" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[Equal, no depth write · 1 draw per bin · cluster loop]</text>
+<line x1="1840" y1="1376" x2="2468" y2="1376" stroke="#4d6776" stroke-width="1"/>
+<rect x="1850" y="1377" width="62" height="15" rx="3" fill="#2e7d32"/>
+<text x="1881.0" y="1388" font-size="10" font-weight="bold" fill="#fff" text-anchor="middle">loop</text>
+<text x="1920" y="1388" font-size="11" font-weight="bold" fill="#2e7d32" text-anchor="start">GPU: depth 4 B/px read + hdr 8 B/px write = 23.7 MiB</text>
+<rect x="2496" y="1327" width="250" height="53" rx="8" fill="#e7ecef" stroke="#4d6776" stroke-width="1.6" stroke-dasharray="6 4"/>
+<text x="2621.0" y="1349" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">sky · transparent · TAA</text>
+<text x="2621.0" y="1367" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[LessEqual · back to front]</text>
+<rect x="2774" y="1327" width="250" height="53" rx="8" fill="#e7ecef" stroke="#4d6776" stroke-width="1.6"/>
+<text x="2899.0" y="1349" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">bloom · composite</text>
+<text x="2899.0" y="1367" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[fullscreen · ½ res · hdr → lit]</text>
+<rect x="3052" y="1327" width="260" height="95" rx="8" fill="#e7ecef" stroke="#4d6776" stroke-width="1.6"/>
+<text x="3182.0" y="1349" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">tonemap</text>
+<text x="3182.0" y="1367" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[fullscreen · lit → ldr]</text>
+<line x1="3052" y1="1376" x2="3312" y2="1376" stroke="#4d6776" stroke-width="1"/>
+<rect x="3062" y="1377" width="62" height="15" rx="3" fill="#2e7d32"/>
+<text x="3093.0" y="1388" font-size="10" font-weight="bold" fill="#fff" text-anchor="middle">loop</text>
+<text x="3132" y="1388" font-size="11" font-weight="bold" fill="#2e7d32" text-anchor="start">GPU: 8 B/px read + 8 B/px</text>
+<text x="3132" y="1404" font-size="11" font-weight="bold" fill="#2e7d32" text-anchor="start">  write = 31.6 MiB</text>
+<rect x="3340" y="1327" width="270" height="95" rx="8" fill="#e7ecef" stroke="#4d6776" stroke-width="1.6"/>
+<text x="3475.0" y="1349" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">lens</text>
+<text x="3475.0" y="1367" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[fullscreen · ldr → surface]</text>
+<line x1="3340" y1="1376" x2="3610" y2="1376" stroke="#4d6776" stroke-width="1"/>
+<rect x="3350" y="1377" width="62" height="15" rx="3" fill="#2e7d32"/>
+<text x="3381.0" y="1388" font-size="10" font-weight="bold" fill="#fff" text-anchor="middle">loop</text>
+<text x="3420" y="1388" font-size="11" font-weight="bold" fill="#2e7d32" text-anchor="start">GPU: 8 B/px read + 4 B/px</text>
+<text x="3420" y="1404" font-size="11" font-weight="bold" fill="#2e7d32" text-anchor="start">  write = 23.7 MiB</text>
+<line x1="530" y1="1349" x2="556" y2="1349" stroke="#8a8a8a" stroke-width="3" marker-end="url(#seq)"/>
+<line x1="1514" y1="1349" x2="1540" y2="1349" stroke="#8a8a8a" stroke-width="3" marker-end="url(#seq)"/>
+<line x1="1812" y1="1349" x2="1838" y2="1349" stroke="#8a8a8a" stroke-width="3" marker-end="url(#seq)"/>
+<line x1="2468" y1="1349" x2="2494" y2="1349" stroke="#8a8a8a" stroke-width="3" marker-end="url(#seq)"/>
+<line x1="2746" y1="1349" x2="2772" y2="1349" stroke="#8a8a8a" stroke-width="3" marker-end="url(#seq)"/>
+<line x1="3024" y1="1349" x2="3050" y2="1349" stroke="#8a8a8a" stroke-width="3" marker-end="url(#seq)"/>
+<line x1="3312" y1="1349" x2="3338" y2="1349" stroke="#8a8a8a" stroke-width="3" marker-end="url(#seq)"/>
+<rect x="240" y="1514" width="290" height="53" rx="8" fill="#e7ecef" stroke="#4d6776" stroke-width="1.6" stroke-dasharray="6 4"/>
+<text x="385.0" y="1536" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">shadow atlas</text>
+<text x="385.0" y="1554" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[depth texture]</text>
+<rect x="558" y="1514" width="300" height="79" rx="8" fill="#e7ecef" stroke="#4d6776" stroke-width="1.6"/>
+<text x="708.0" y="1536" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">material textures</text>
+<text x="708.0" y="1554" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[Rgba8UnormSrgb, Rgba8Unorm]</text>
+<line x1="558" y1="1563" x2="858" y2="1563" stroke="#4d6776" stroke-width="1"/>
+<rect x="568" y="1564" width="62" height="15" rx="3" fill="#d76b00"/>
+<text x="599.0" y="1575" font-size="10" font-weight="bold" fill="#fff" text-anchor="middle">↑ load</text>
+<text x="638" y="1575" font-size="11" font-weight="bold" fill="#d76b00" text-anchor="start">4 B/px × 405 textures, 1 mip</text>
+<rect x="886" y="1514" width="300" height="53" rx="8" fill="#efe3fa" stroke="#7444a0" stroke-width="1.6"/>
+<text x="1036.0" y="1536" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">depth</text>
+<text x="1036.0" y="1554" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[Depth32Float · 4 B/px]</text>
+<rect x="1214" y="1514" width="300" height="79" rx="8" fill="#efe3fa" stroke="#7444a0" stroke-width="1.6" stroke-dasharray="6 4"/>
+<text x="1364.0" y="1536" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">normal-roughness</text>
+<text x="1364.0" y="1554" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[Rgb10a2Unorm · extra target]</text>
+<line x1="1214" y1="1563" x2="1514" y2="1563" stroke="#7444a0" stroke-width="1"/>
+<rect x="1224" y="1564" width="62" height="15" rx="3" fill="#2e7d32"/>
+<text x="1255.0" y="1575" font-size="10" font-weight="bold" fill="#fff" text-anchor="middle">loop</text>
+<text x="1294" y="1575" font-size="11" font-weight="bold" fill="#2e7d32" text-anchor="start">GPU: 4 B/px = 7.9 MiB when read</text>
+<rect x="1214" y="1619" width="300" height="79" rx="8" fill="#efe3fa" stroke="#7444a0" stroke-width="1.6" stroke-dasharray="6 4"/>
+<text x="1364.0" y="1641" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">motion vectors</text>
+<text x="1364.0" y="1659" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[Rg16Float · extra target]</text>
+<line x1="1214" y1="1668" x2="1514" y2="1668" stroke="#7444a0" stroke-width="1"/>
+<rect x="1224" y="1669" width="62" height="15" rx="3" fill="#2e7d32"/>
+<text x="1255.0" y="1680" font-size="10" font-weight="bold" fill="#fff" text-anchor="middle">loop</text>
+<text x="1294" y="1680" font-size="11" font-weight="bold" fill="#2e7d32" text-anchor="start">GPU: 4 B/px = 7.9 MiB when read</text>
+<rect x="1900" y="1514" width="568" height="53" rx="8" fill="#efe3fa" stroke="#7444a0" stroke-width="1.6"/>
+<text x="2184.0" y="1536" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">hdr</text>
+<text x="2184.0" y="1554" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[Rgba16Float · 8 B/px]</text>
+<rect x="2774" y="1514" width="250" height="53" rx="8" fill="#efe3fa" stroke="#7444a0" stroke-width="1.6"/>
+<text x="2899.0" y="1536" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">bloom</text>
+<text x="2899.0" y="1554" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[Rgba16Float · ½ res]</text>
+<rect x="2774" y="1593" width="250" height="53" rx="8" fill="#efe3fa" stroke="#7444a0" stroke-width="1.6"/>
+<text x="2899.0" y="1615" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">lit</text>
+<text x="2899.0" y="1633" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[Rgba16Float · 8 B/px]</text>
+<rect x="3052" y="1514" width="260" height="53" rx="8" fill="#efe3fa" stroke="#7444a0" stroke-width="1.6"/>
+<text x="3182.0" y="1536" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">ldr</text>
+<text x="3182.0" y="1554" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[Rgba16Float · 8 B/px]</text>
+<rect x="3340" y="1514" width="270" height="53" rx="8" fill="#efe3fa" stroke="#7444a0" stroke-width="1.6"/>
+<text x="3475.0" y="1536" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">swapchain image</text>
+<text x="3475.0" y="1554" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[Bgra8UnormSrgb · 4 B/px]</text>
+<polyline points="327.0,499 327.0,591" fill="none" stroke="#222" stroke-width="1.6" marker-end="url(#head)"/>
+<rect x="331" y="528.0" width="149" height="16" fill="#fff" fill-opacity="0.94"/>
+<text x="335.0" y="539.0" font-size="11" font-weight="normal" fill="#222" text-anchor="start">1 · diff entity lists</text>
+<rect x="331" y="544.0" width="115" height="16" fill="#fff" fill-opacity="0.94"/>
+<text x="335.0" y="555.0" font-size="11" font-weight="normal" fill="#222" text-anchor="start">classify by tick</text>
+<polyline points="530,459.5 648.0,459.5 648.0,591" fill="none" stroke="#222" stroke-width="1.6" marker-end="url(#head)"/>
+<rect x="652" y="536.0" width="135" height="16" fill="#fff" fill-opacity="0.94"/>
+<text x="656.0" y="547.0" font-size="11" font-weight="normal" fill="#222" text-anchor="start">2 · bin key, hidden</text>
+<polyline points="530,346.5 1006.0,346.5 1006.0,591" fill="none" stroke="#222" stroke-width="1.6" marker-end="url(#head)"/>
+<rect x="1010" y="536.0" width="182" height="16" fill="#fff" fill-opacity="0.94"/>
+<text x="1014.0" y="547.0" font-size="11" font-weight="normal" fill="#222" text-anchor="start">3 · moved: matrix + bounds</text>
+<polyline points="1006.0,670 1006.0,696" fill="none" stroke="#222" stroke-width="1.6" marker-end="url(#head)"/>
+<rect x="1010" y="678" width="32" height="15" fill="#fff" fill-opacity="0.94"/>
+<text x="1014.0" y="688" font-size="10" font-weight="normal" fill="#222" text-anchor="start">slot</text>
+<polyline points="1186,735.5 1214,735.5" fill="none" stroke="#222" stroke-width="1.6" marker-end="url(#head)"/>
+<polyline points="858,638.5 886,638.5" fill="none" stroke="#222" stroke-width="1.6" marker-end="url(#head)"/>
+<rect x="858" y="622.5" width="32" height="15" fill="#fff" fill-opacity="0.94"/>
+<text x="862" y="632.5" font-size="10" font-weight="normal" fill="#222" text-anchor="start">slot</text>
+<polyline points="1364.0,670 1364.0,696" fill="none" stroke="#222" stroke-width="1.6" marker-end="url(#head)"/>
+<polyline points="1677.0,231 1677.0,591" fill="none" stroke="#222" stroke-width="1.6" marker-end="url(#head)"/>
+<polyline points="1542,617.5 1514,617.5" fill="none" stroke="#222" stroke-width="1.6" marker-end="url(#head)"/>
+<rect x="1681" y="536.0" width="256" height="16" fill="#fff" fill-opacity="0.94"/>
+<text x="1685.0" y="547.0" font-size="11" font-weight="normal" fill="#222" text-anchor="start">5 · per view: frustum, distance, size</text>
+<polyline points="2005.0,249 2005.0,591" fill="none" stroke="#222" stroke-width="1.6" marker-end="url(#head)"/>
+<rect x="2009" y="536.0" width="149" height="16" fill="#fff" fill-opacity="0.94"/>
+<text x="2013.0" y="547.0" font-size="11" font-weight="normal" fill="#222" text-anchor="start">4 · lights → clusters</text>
+<polyline points="2899.0,231 2899.0,591" fill="none" stroke="#222" stroke-width="1.6" marker-end="url(#head)"/>
+<rect x="2903" y="536.0" width="142" height="16" fill="#fff" fill-opacity="0.94"/>
+<text x="2907.0" y="547.0" font-size="11" font-weight="normal" fill="#222" text-anchor="start">build on load / edit</text>
+<polyline points="1036.0,775 1036.0,914" fill="none" stroke="#222" stroke-width="1.6" marker-end="url(#head)"/>
+<rect x="1040" y="861.0" width="297" height="16" fill="#fff" fill-opacity="0.94"/>
+<text x="1044.0" y="872.0" font-size="11" font-weight="normal" fill="#222" text-anchor="start">6 · write_buffer dynamic part + static runs</text>
+<polyline points="1364.0,791 1364.0,914" fill="none" stroke="#222" stroke-width="1.6" marker-end="url(#head)"/>
+<rect x="1368" y="861.0" width="89" height="16" fill="#fff" fill-opacity="0.94"/>
+<text x="1372.0" y="872.0" font-size="11" font-weight="normal" fill="#222" text-anchor="start">write_buffer</text>
+<polyline points="1677.0,644 1677.0,914" fill="none" stroke="#222" stroke-width="1.6" marker-end="url(#head)"/>
+<rect x="1681" y="861.0" width="89" height="16" fill="#fff" fill-opacity="0.94"/>
+<text x="1685.0" y="872.0" font-size="11" font-weight="normal" fill="#222" text-anchor="start">write_buffer</text>
+<polyline points="2005.0,802 2005.0,914" fill="none" stroke="#222" stroke-width="1.6" marker-end="url(#head)"/>
+<rect x="2009" y="861.0" width="115" height="16" fill="#fff" fill-opacity="0.94"/>
+<text x="2013.0" y="872.0" font-size="11" font-weight="normal" fill="#222" text-anchor="start">write_buffer × 3</text>
+<polyline points="768.0,231 768.0,563.0 546,563.0 546,938 558,938" fill="none" stroke="#222" stroke-width="1.6" marker-end="url(#head)"/>
+<rect x="489" y="861.0" width="55" height="16" fill="#fff" fill-opacity="0.94"/>
+<text x="540" y="872.0" font-size="11" font-weight="normal" fill="#222" text-anchor="end">on load</text>
+<polyline points="708.0,1009 708.0,1271.0" fill="none" stroke="#222" stroke-width="1.6" marker-end="url(#head)"/>
+<polyline points="1364.0,993 1364.0,1271.0" fill="none" stroke="#222" stroke-width="1.6" marker-end="url(#head)"/>
+<polyline points="1677.0,1009 1677.0,1271.0" fill="none" stroke="#222" stroke-width="1.6" marker-end="url(#head)"/>
+<polyline points="1186,979.5 1200,979.5 1200,1271.0" fill="none" stroke="#222" stroke-width="1.6" marker-end="url(#head)"/>
+<line x1="708.0" y1="1271.0" x2="2279.0" y2="1271.0" stroke="#222" stroke-width="1.6"/>
+<polyline points="1126.0,1271.0 1126.0,1327" fill="none" stroke="#222" stroke-width="1.6" marker-end="url(#head)"/>
+<polyline points="2279.0,1271.0 2279.0,1327" fill="none" stroke="#222" stroke-width="1.6" marker-end="url(#head)"/>
+<rect x="1130" y="1283.0" width="319" height="15" fill="#fff" fill-opacity="0.94"/>
+<text x="1134.0" y="1293.0" font-size="10" font-weight="normal" fill="#222" text-anchor="start">mesh, material, instances via visible slots, camera</text>
+<polyline points="2071.0,1235 2071.0,1327" fill="none" stroke="#222" stroke-width="1.6" marker-end="url(#head)"/>
+<rect x="2075" y="1249.0" width="112" height="15" fill="#fff" fill-opacity="0.94"/>
+<text x="2079.0" y="1259.0" font-size="10" font-weight="normal" fill="#222" text-anchor="start">lights + clusters</text>
+<polyline points="3182.0,993 3182.0,1327" fill="none" stroke="#222" stroke-width="1.6" marker-end="url(#head)"/>
+<polyline points="916,1166 916,1271.0" fill="none" stroke="#222" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#head)"/>
+<polyline points="708.0,1514 708.0,1406" fill="none" stroke="#222" stroke-width="1.6" marker-end="url(#head)"/>
+<rect x="712" y="1462.0" width="142" height="15" fill="#fff" fill-opacity="0.94"/>
+<text x="716.0" y="1472.0" font-size="10" font-weight="normal" fill="#222" text-anchor="start">normal, roughness maps</text>
+<polyline points="1036.0,1406 1036.0,1514" fill="none" stroke="#222" stroke-width="1.6" marker-end="url(#head)"/>
+<rect x="1040" y="1462.0" width="81" height="15" fill="#fff" fill-opacity="0.94"/>
+<text x="1044.0" y="1472.0" font-size="10" font-weight="normal" fill="#222" text-anchor="start">clear, write</text>
+<polyline points="1304.0,1406 1304.0,1514" fill="none" stroke="#222" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#head)"/>
+<rect x="1308" y="1462.0" width="87" height="15" fill="#fff" fill-opacity="0.94"/>
+<text x="1312.0" y="1472.0" font-size="10" font-weight="normal" fill="#222" text-anchor="start">extra_targets</text>
+<line x1="1141.0" y1="1514" x2="1141.0" y2="1490.0" stroke="#222" stroke-width="1.6"/>
+<polyline points="1141.0,1490.0 1889.5,1490.0 1889.5,1406" fill="none" stroke="#222" stroke-width="1.6" marker-end="url(#head)"/>
+<polyline points="1650.0,1490.0 1650.0,1380" fill="none" stroke="#222" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#head)"/>
+<rect x="1894" y="1476.0" width="112" height="15" fill="#fff" fill-opacity="0.94"/>
+<text x="1897.5" y="1486.0" font-size="10" font-weight="normal" fill="#222" text-anchor="start">depth: Equal test</text>
+<polyline points="385.0,1514 385.0,1380" fill="none" stroke="#222" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#head)"/>
+<polyline points="472.0,1514 472.0,1450.0 1856.5,1450.0 1856.5,1406" fill="none" stroke="#222" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#head)"/>
+<rect x="476" y="1436.0" width="93" height="15" fill="#fff" fill-opacity="0.94"/>
+<text x="480.0" y="1446.0" font-size="10" font-weight="normal" fill="#222" text-anchor="start">shadow lookups</text>
+<polyline points="2333.0,1406 2333.0,1514" fill="none" stroke="#222" stroke-width="1.6" marker-end="url(#head)"/>
+<rect x="2337" y="1462.0" width="45" height="15" fill="#fff" fill-opacity="0.94"/>
+<text x="2341.0" y="1472.0" font-size="10" font-weight="normal" fill="#222" text-anchor="start">writes</text>
+<polyline points="2468,1540.5 2526,1540.5 2526,1380" fill="none" stroke="#222" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#head)"/>
+<polyline points="2468,1554.5 2762,1554.5 2762,1468.0 2824.0,1468.0 2824.0,1380" fill="none" stroke="#222" stroke-width="1.6" marker-end="url(#head)"/>
+<polyline points="2949.0,1380 2949.0,1514" fill="none" stroke="#222" stroke-width="1.6" marker-end="url(#head)"/>
+<polyline points="3024,1619.5 3038,1619.5 3038,1480.0 3130.0,1480.0 3130.0,1422" fill="none" stroke="#222" stroke-width="1.6" marker-end="url(#head)"/>
+<rect x="3134" y="1452.0" width="63" height="15" fill="#fff" fill-opacity="0.94"/>
+<text x="3138.0" y="1462.0" font-size="10" font-weight="normal" fill="#222" text-anchor="start">reads lit</text>
+<polyline points="3234.0,1422 3234.0,1514" fill="none" stroke="#222" stroke-width="1.6" marker-end="url(#head)"/>
+<polyline points="3312,1540.5 3326,1540.5 3326,1480.0 3421.0,1480.0 3421.0,1422" fill="none" stroke="#222" stroke-width="1.6" marker-end="url(#head)"/>
+<polyline points="3529.0,1422 3529.0,1514" fill="none" stroke="#222" stroke-width="1.6" marker-end="url(#head)"/>
+<rect x="3533" y="1452.0" width="63" height="15" fill="#fff" fill-opacity="0.94"/>
+<text x="3537.0" y="1462.0" font-size="10" font-weight="normal" fill="#222" text-anchor="start">sRGB view</text>
+<polyline points="2899.0,644 2899.0,668 3367.0,668 3367.0,690 3340,690" fill="none" stroke="#222" stroke-width="1.6" marker-end="url(#head)"/>
+<rect x="3074" y="654" width="93" height="15" fill="#fff" fill-opacity="0.94"/>
+<text x="3078.0" y="664" font-size="10" font-weight="normal" fill="#222" text-anchor="start">records passes</text>
+<text x="22" y="1742" font-size="14" font-weight="bold" fill="#111" text-anchor="start">Key</text>
+<rect x="22" y="1756" width="30" height="16" rx="3" fill="#e4f3e4" stroke="#3a7a3a" stroke-width="1.4"/>
+<text x="62" y="1768" font-size="12" font-weight="normal" fill="#111" text-anchor="start">ECS-owned</text>
+<rect x="442" y="1756" width="30" height="16" rx="3" fill="#fff0d6" stroke="#b07a1e" stroke-width="1.4"/>
+<text x="482" y="1768" font-size="12" font-weight="normal" fill="#111" text-anchor="start">asset storage</text>
+<rect x="862" y="1756" width="30" height="16" rx="3" fill="#efe3fa" stroke="#7444a0" stroke-width="1.4"/>
+<text x="902" y="1768" font-size="12" font-weight="normal" fill="#111" text-anchor="start">renderer module, retained</text>
+<rect x="22" y="1780" width="30" height="16" rx="3" fill="#ffffff" stroke="#707070" stroke-width="1.4" stroke-dasharray="5 3"/>
+<text x="62" y="1792" font-size="12" font-weight="normal" fill="#111" text-anchor="start">renderer module, rebuilt per frame</text>
+<rect x="442" y="1780" width="30" height="16" rx="3" fill="#e7ecef" stroke="#4d6776" stroke-width="1.4"/>
+<text x="482" y="1792" font-size="12" font-weight="normal" fill="#111" text-anchor="start">GPU command, asset GPU copy</text>
+<rect x="862" y="1780" width="30" height="16" rx="3" fill="#e7ecef" stroke="#4d6776" stroke-width="1.4" stroke-dasharray="5 3"/>
+<text x="902" y="1792" font-size="12" font-weight="normal" fill="#111" text-anchor="start">off in this frame or outside its scope</text>
+<polyline points="22,1812 52,1812" fill="none" stroke="#222" stroke-width="1.6" marker-end="url(#head)"/>
+<text x="62" y="1816" font-size="12" font-weight="normal" fill="#111" text-anchor="start">data flow, labelled; 1–6 = CPU steps in frame order</text>
+<line x1="680" y1="1812" x2="710" y2="1812" stroke="#8a8a8a" stroke-width="3" marker-end="url(#seq)"/>
+<text x="720" y="1816" font-size="12" font-weight="normal" fill="#111" text-anchor="start">next command in recording order</text>
+<rect x="22" y="1829" width="62" height="15" rx="3" fill="#c62828"/>
+<text x="53.0" y="1840" font-size="10" font-weight="bold" fill="#fff" text-anchor="middle">↑ frame</text>
+<text x="94" y="1840" font-size="12" font-weight="normal" fill="#111" text-anchor="start">CPU → GPU bytes per frame</text>
+<rect x="742" y="1829" width="62" height="15" rx="3" fill="#d76b00"/>
+<text x="773.0" y="1840" font-size="10" font-weight="bold" fill="#fff" text-anchor="middle">↑ load</text>
+<text x="814" y="1840" font-size="12" font-weight="normal" fill="#111" text-anchor="start">CPU → GPU bytes per resource update (scene load, reload, device loss, edit)</text>
+<rect x="22" y="1853" width="62" height="15" rx="3" fill="#7b2fa3"/>
+<text x="53.0" y="1864" font-size="10" font-weight="bold" fill="#fff" text-anchor="middle">random</text>
+<text x="94" y="1864" font-size="12" font-weight="normal" fill="#111" text-anchor="start">bytes per frame via random lookup, ≥ 1 cache line each</text>
+<rect x="742" y="1853" width="62" height="15" rx="3" fill="#2e7d32"/>
+<text x="773.0" y="1864" font-size="10" font-weight="bold" fill="#fff" text-anchor="middle">loop</text>
+<text x="814" y="1864" font-size="12" font-weight="normal" fill="#111" text-anchor="start">bytes per frame via array loop (sequential)</text>
+</svg>

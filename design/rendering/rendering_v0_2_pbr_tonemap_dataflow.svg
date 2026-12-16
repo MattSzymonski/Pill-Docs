@@ -1,0 +1,470 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="3680" height="2108" viewBox="0 0 3680 2108" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">
+<defs><marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#222"/></marker><marker id="seq" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#8a8a8a"/></marker></defs>
+<rect width="3680" height="2108" fill="#ffffff"/>
+<rect x="10" y="164" width="3660" height="270" fill="#f7f8fa"/>
+<text x="22" y="190" font-size="15" font-weight="bold" fill="#222">CPU heap</text>
+<text x="22" y="210" font-size="12" fill="#444">Engine-owned</text>
+<rect x="10" y="494" width="3660" height="427" fill="#eef1f4"/>
+<text x="22" y="520" font-size="15" font-weight="bold" fill="#222">CPU heap</text>
+<text x="22" y="540" font-size="12" fill="#444">pass-owned, Rc-shared,</text>
+<text x="22" y="556" font-size="12" fill="#444">render() locals</text>
+<rect x="10" y="981" width="3660" height="349" fill="#f7f8fa"/>
+<text x="22" y="1007" font-size="15" font-weight="bold" fill="#222">GPU memory</text>
+<text x="22" y="1027" font-size="12" fill="#444">buffers</text>
+<rect x="10" y="1390" width="3660" height="107" fill="#eef1f4"/>
+<text x="22" y="1416" font-size="15" font-weight="bold" fill="#222">GPU command stream</text>
+<text x="22" y="1436" font-size="12" fill="#444">one CommandEncoder,</text>
+<text x="22" y="1452" font-size="12" fill="#444">recording order →</text>
+<rect x="10" y="1557" width="3660" height="365" fill="#f7f8fa"/>
+<text x="22" y="1583" font-size="15" font-weight="bold" fill="#222">GPU memory</text>
+<text x="22" y="1603" font-size="12" fill="#444">textures, render targets</text>
+<text x="20" y="32" font-size="20" font-weight="bold" fill="#111" text-anchor="start">Rendering v0 · dynamic diagram: one frame of PassPBROpaque → PassTonemap → swapchain</text>
+<text x="20" y="54" font-size="12" font-weight="normal" fill="#555" text-anchor="start">sp0lsh/Pill-Engine feat/render-bistro · examples/bistro, PostFx chain · 1591 draws, 132 materials, 405 BC7 textures, 1920×1080 · gN bM = bind group N, binding M</text>
+<rect x="20" y="65" width="62" height="15" rx="3" fill="#c62828"/>
+<text x="51.0" y="76" font-size="10" font-weight="bold" fill="#fff" text-anchor="middle">↑ frame</text>
+<text x="90" y="76" font-size="12" font-weight="bold" fill="#222" text-anchor="start">1.3 KiB uniforms + ≤ 149.2 KiB per-draw + 6.4 KiB lights + ≤ 64 KiB froxel entries + ≤ 2 MiB froxel records</text>
+<rect x="20" y="85" width="62" height="15" rx="3" fill="#d76b00"/>
+<text x="51.0" y="96" font-size="10" font-weight="bold" fill="#fff" text-anchor="middle">↑ load</text>
+<text x="90" y="96" font-size="12" font-weight="bold" fill="#222" text-anchor="start">mesh 24 B/vertex + 4 B/index · BC7 texture 1.33 B/px · materials 4.1 KiB · DDGI BVH per scene change</text>
+<rect x="20" y="105" width="62" height="15" rx="3" fill="#7b2fa3"/>
+<text x="51.0" y="116" font-size="10" font-weight="bold" fill="#fff" text-anchor="middle">random</text>
+<text x="90" y="116" font-size="12" font-weight="bold" fill="#222" text-anchor="start">6496 lookups × ≥ 64 B = 406 KiB</text>
+<rect x="20" y="125" width="62" height="15" rx="3" fill="#2e7d32"/>
+<text x="51.0" y="136" font-size="10" font-weight="bold" fill="#fff" text-anchor="middle">loop</text>
+<text x="90" y="136" font-size="12" font-weight="bold" fill="#222" text-anchor="start">CPU 1.15 MiB · GPU 63.3 MiB opaque attachments + 15.8 MiB tonemap</text>
+<rect x="240" y="178" width="534" height="95" rx="8" fill="#e4f3e4" stroke="#3a7a3a" stroke-width="1.6"/>
+<text x="507.0" y="200" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">Scene</text>
+<text x="507.0" y="218" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[ECS · Vec&lt;Option&lt;T&gt;&gt; per component]</text>
+<line x1="240" y1="227" x2="774" y2="227" stroke="#3a7a3a" stroke-width="1"/>
+<rect x="250" y="228" width="62" height="15" rx="3" fill="#2e7d32"/>
+<text x="281.0" y="239" font-size="10" font-weight="bold" fill="#fff" text-anchor="middle">loop</text>
+<text x="320" y="239" font-size="11" font-weight="bold" fill="#2e7d32" text-anchor="start">2 passes × (1694 × 24 B entity slots + 1591 × (40 + 64) B</text>
+<text x="320" y="255" font-size="11" font-weight="bold" fill="#2e7d32" text-anchor="start">  components) = 402.6 KiB</text>
+<rect x="802" y="178" width="608" height="53" rx="8" fill="#e4f3e4" stroke="#3a7a3a" stroke-width="1.6"/>
+<text x="1106.0" y="200" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">RenderStateComponent</text>
+<text x="1106.0" y="218" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[global component]</text>
+<rect x="1438" y="178" width="628" height="53" rx="8" fill="#e4f3e4" stroke="#3a7a3a" stroke-width="1.6"/>
+<text x="1752.0" y="200" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">ResourceManager</text>
+<text x="1752.0" y="218" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[PillTypeMap → ResourceStorage&lt;T&gt; → PillSlotMap]</text>
+<rect x="2094" y="222" width="492" height="79" rx="8" fill="#fff0d6" stroke="#b07a1e" stroke-width="1.6"/>
+<text x="2340.0" y="244" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">RendererMesh</text>
+<text x="2340.0" y="262" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[resource · 3 wgpu::Buffer]</text>
+<line x1="2094" y1="271" x2="2586" y2="271" stroke="#b07a1e" stroke-width="1"/>
+<rect x="2104" y="272" width="62" height="15" rx="3" fill="#7b2fa3"/>
+<text x="2135.0" y="283" font-size="10" font-weight="bold" fill="#fff" text-anchor="middle">random</text>
+<text x="2174" y="283" font-size="11" font-weight="bold" fill="#7b2fa3" text-anchor="start">3182 lookups × ≥ 64 B = 198.9 KiB</text>
+<rect x="2614" y="222" width="280" height="95" rx="8" fill="#fff0d6" stroke="#b07a1e" stroke-width="1.6"/>
+<text x="2754.0" y="244" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">RendererMaterial</text>
+<text x="2754.0" y="262" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[resource · wgpu::BindGroup]</text>
+<line x1="2614" y1="271" x2="2894" y2="271" stroke="#b07a1e" stroke-width="1"/>
+<rect x="2624" y="272" width="62" height="15" rx="3" fill="#7b2fa3"/>
+<text x="2655.0" y="283" font-size="10" font-weight="bold" fill="#fff" text-anchor="middle">random</text>
+<text x="2694" y="283" font-size="11" font-weight="bold" fill="#7b2fa3" text-anchor="start">3314 lookups × ≥ 64 B =</text>
+<text x="2694" y="299" font-size="11" font-weight="bold" fill="#7b2fa3" text-anchor="start">  207.1 KiB</text>
+<rect x="2922" y="222" width="280" height="53" rx="8" fill="#fff0d6" stroke="#b07a1e" stroke-width="1.6"/>
+<text x="3062.0" y="244" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">RendererTexture</text>
+<text x="3062.0" y="262" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[resource · wgpu::Texture]</text>
+<polyline points="2066,200 3062.0,200 3062.0,222" fill="none" stroke="#222" stroke-width="1.6" marker-end="url(#head)"/>
+<polyline points="2354.0,200 2354.0,222" fill="none" stroke="#222" stroke-width="1.6" marker-end="url(#head)"/>
+<polyline points="2754.0,200 2754.0,222" fill="none" stroke="#222" stroke-width="1.6" marker-end="url(#head)"/>
+<rect x="2070" y="183" width="109" height="16" fill="#fff" fill-opacity="0.94"/>
+<text x="2074" y="194" font-size="11" font-weight="normal" fill="#222" text-anchor="start">slot per handle</text>
+<rect x="240" y="367" width="3420" height="53" rx="8" fill="#ffffff" stroke="#707070" stroke-width="1.6" stroke-dasharray="6 4"/>
+<text x="1950.0" y="389" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">WorldQuery</text>
+<text x="1950.0" y="407" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[per frame · &amp;Scene, globals, &amp;ResourceManager]</text>
+<polyline points="280,273 280,367" fill="none" stroke="#222" stroke-width="1.6" marker-end="url(#head)"/>
+<rect x="284" y="336" width="129" height="16" fill="#fff" fill-opacity="0.94"/>
+<text x="288" y="347" font-size="11" font-weight="normal" fill="#222" text-anchor="start">borrowed as &amp;Scene</text>
+<polyline points="842,231 842,367" fill="none" stroke="#222" stroke-width="1.6" marker-end="url(#head)"/>
+<rect x="846" y="336" width="135" height="16" fill="#fff" fill-opacity="0.94"/>
+<text x="850" y="347" font-size="11" font-weight="normal" fill="#222" text-anchor="start">borrowed as globals</text>
+<polyline points="1478,231 1478,367" fill="none" stroke="#222" stroke-width="1.6" marker-end="url(#head)"/>
+<rect x="1482" y="336" width="196" height="16" fill="#fff" fill-opacity="0.94"/>
+<text x="1486" y="347" font-size="11" font-weight="normal" fill="#222" text-anchor="start">borrowed as &amp;ResourceManager</text>
+<rect x="240" y="508" width="260" height="53" rx="8" fill="#fff8c2" stroke="#8f841a" stroke-width="1.6"/>
+<text x="370.0" y="530" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">IblFrame</text>
+<text x="370.0" y="548" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[Rc&lt;RefCell&gt; · ← IblBake]</text>
+<rect x="240" y="587" width="260" height="68" rx="8" fill="#fff8c2" stroke="#8f841a" stroke-width="1.6"/>
+<text x="370.0" y="609" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">LightsFrame</text>
+<text x="370.0" y="627" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[Rc&lt;RefCell&gt; · ← Lights,</text>
+<text x="370.0" y="642" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">  PunctualShadows]</text>
+<rect x="514" y="508" width="260" height="53" rx="8" fill="#fff8c2" stroke="#8f841a" stroke-width="1.6"/>
+<text x="644.0" y="530" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">ShadowFrame</text>
+<text x="644.0" y="548" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[Rc&lt;RefCell&gt; · ← Shadow]</text>
+<rect x="514" y="587" width="260" height="53" rx="8" fill="#fff8c2" stroke="#8f841a" stroke-width="1.6"/>
+<text x="644.0" y="609" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">DdgiFrame</text>
+<text x="644.0" y="627" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[Rc&lt;RefCell&gt; · ← Ddgi]</text>
+<rect x="802" y="508" width="290" height="53" rx="8" fill="#fbe3e3" stroke="#a04040" stroke-width="1.6"/>
+<text x="947.0" y="530" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">camera_uniform</text>
+<text x="947.0" y="548" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[Camera 160 B]</text>
+<rect x="1120" y="508" width="290" height="95" rx="8" fill="#fbe3e3" stroke="#a04040" stroke-width="1.6"/>
+<text x="1265.0" y="530" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">previous_transforms</text>
+<text x="1265.0" y="548" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[Vec&lt;Option&lt;PreviousTransform&gt;&gt; · 64 B]</text>
+<line x1="1120" y1="557" x2="1410" y2="557" stroke="#a04040" stroke-width="1"/>
+<rect x="1130" y="558" width="62" height="15" rx="3" fill="#2e7d32"/>
+<text x="1161.0" y="569" font-size="10" font-weight="bold" fill="#fff" text-anchor="middle">loop</text>
+<text x="1200" y="569" font-size="11" font-weight="bold" fill="#2e7d32" text-anchor="start">≤ 1591 × 64 B read + write =</text>
+<text x="1200" y="585" font-size="11" font-weight="bold" fill="#2e7d32" text-anchor="start">  198.9 KiB</text>
+<rect x="1438" y="508" width="330" height="95" rx="8" fill="#fbe3e3" stroke="#a04040" stroke-width="1.6"/>
+<text x="1603.0" y="530" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">draws</text>
+<text x="1603.0" y="548" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[Vec&lt;Draw&gt; · 112 B]</text>
+<line x1="1438" y1="557" x2="1768" y2="557" stroke="#a04040" stroke-width="1"/>
+<rect x="1448" y="558" width="62" height="15" rx="3" fill="#2e7d32"/>
+<text x="1479.0" y="569" font-size="10" font-weight="bold" fill="#fff" text-anchor="middle">loop</text>
+<text x="1518" y="569" font-size="11" font-weight="bold" fill="#2e7d32" text-anchor="start">≤ 1591 × 112 B write + read = 348</text>
+<text x="1518" y="585" font-size="11" font-weight="bold" fill="#2e7d32" text-anchor="start">  KiB · sort ≈ 16.9k compares</text>
+<rect x="1438" y="659" width="330" height="95" rx="8" fill="#fbe3e3" stroke="#a04040" stroke-width="1.6"/>
+<text x="1603.0" y="681" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">batches</text>
+<text x="1603.0" y="699" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[Vec&lt;DrawBatch&gt; · 24 B]</text>
+<line x1="1438" y1="708" x2="1768" y2="708" stroke="#a04040" stroke-width="1"/>
+<rect x="1448" y="709" width="62" height="15" rx="3" fill="#2e7d32"/>
+<text x="1479.0" y="720" font-size="10" font-weight="bold" fill="#fff" text-anchor="middle">loop</text>
+<text x="1518" y="720" font-size="11" font-weight="bold" fill="#2e7d32" text-anchor="start">≤ 1591 × 24 B write + read = 74.6</text>
+<text x="1518" y="736" font-size="11" font-weight="bold" fill="#2e7d32" text-anchor="start">  KiB</text>
+<rect x="1438" y="810" width="330" height="97" rx="8" fill="#fbe3e3" stroke="#a04040" stroke-width="1.6"/>
+<text x="1603.0" y="832" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">staging_buffer +</text>
+<text x="1603.0" y="850" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">  previous_staging_buffer</text>
+<text x="1603.0" y="868" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[Vec&lt;u8&gt; · 48 B per draw]</text>
+<line x1="1438" y1="877" x2="1768" y2="877" stroke="#a04040" stroke-width="1"/>
+<rect x="1448" y="878" width="62" height="15" rx="3" fill="#2e7d32"/>
+<text x="1479.0" y="889" font-size="10" font-weight="bold" fill="#fff" text-anchor="middle">loop</text>
+<text x="1518" y="889" font-size="11" font-weight="bold" fill="#2e7d32" text-anchor="start">≤ 2 × 1591 × 48 B = 149.2 KiB</text>
+<rect x="1796" y="508" width="270" height="53" rx="8" fill="#fbe3e3" stroke="#a04040" stroke-width="1.6"/>
+<text x="1931.0" y="530" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">PassPBRTranslucent</text>
+<text x="1931.0" y="548" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[Box&lt;dyn Pass&gt;]</text>
+<rect x="1796" y="587" width="270" height="53" rx="8" fill="#fff8c2" stroke="#8f841a" stroke-width="1.6"/>
+<text x="1931.0" y="609" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">ssr_active</text>
+<text x="1931.0" y="627" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[Rc&lt;Cell&lt;bool&gt;&gt;]</text>
+<rect x="2094" y="508" width="260" height="53" rx="8" fill="#fbe3e3" stroke="#a04040" stroke-width="1.6"/>
+<text x="2224.0" y="530" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">PassExposure</text>
+<text x="2224.0" y="548" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[Box&lt;dyn Pass&gt;]</text>
+<rect x="2614" y="508" width="280" height="53" rx="8" fill="#fbe3e3" stroke="#a04040" stroke-width="1.6"/>
+<text x="2754.0" y="530" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">PassTonemap</text>
+<text x="2754.0" y="548" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[Box&lt;dyn Pass&gt;]</text>
+<rect x="2614" y="587" width="280" height="53" rx="8" fill="#fbe3e3" stroke="#a04040" stroke-width="1.6"/>
+<text x="2754.0" y="609" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">CachedBindGroup</text>
+<text x="2754.0" y="627" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[(u64, wgpu::BindGroup)]</text>
+<rect x="2922" y="508" width="280" height="53" rx="8" fill="#ffffff" stroke="#707070" stroke-width="1.6" stroke-dasharray="6 4"/>
+<text x="3062.0" y="530" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">SurfaceTexture</text>
+<text x="3062.0" y="548" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[render() local]</text>
+<rect x="2922" y="587" width="280" height="53" rx="8" fill="#ffffff" stroke="#707070" stroke-width="1.6" stroke-dasharray="6 4"/>
+<text x="3062.0" y="609" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">CommandEncoder</text>
+<text x="3062.0" y="627" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[render() local]</text>
+<rect x="3230" y="508" width="430" height="53" rx="8" fill="#ffffff" stroke="#707070" stroke-width="1.6" stroke-dasharray="6 4"/>
+<text x="3445.0" y="530" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">FrameTarget</text>
+<text x="3445.0" y="548" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[render() local · view, srgb_view]</text>
+<rect x="3230" y="587" width="430" height="53" rx="8" fill="#efe3fa" stroke="#7444a0" stroke-width="1.6"/>
+<text x="3445.0" y="609" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">Queue</text>
+<text x="3445.0" y="627" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[submit → present]</text>
+<rect x="240" y="995" width="534" height="79" rx="8" fill="#efe3fa" stroke="#7444a0" stroke-width="1.6"/>
+<text x="507.0" y="1017" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">material_array</text>
+<text x="507.0" y="1035" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[UNIFORM · PackedMaterial 32 B × 1024 · Renderer State]</text>
+<line x1="240" y1="1044" x2="774" y2="1044" stroke="#7444a0" stroke-width="1"/>
+<rect x="250" y="1045" width="62" height="15" rx="3" fill="#d76b00"/>
+<text x="281.0" y="1056" font-size="10" font-weight="bold" fill="#fff" text-anchor="middle">↑ load</text>
+<text x="320" y="1056" font-size="11" font-weight="bold" fill="#d76b00" text-anchor="start">132 × 32 B = 4.1 KiB · 32 B per material edit</text>
+<rect x="240" y="1100" width="534" height="79" rx="8" fill="#fff8c2" stroke="#8f841a" stroke-width="1.6"/>
+<text x="507.0" y="1122" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">LightBuffers</text>
+<text x="507.0" y="1140" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[4 × STORAGE · LightsFrame]</text>
+<line x1="240" y1="1149" x2="774" y2="1149" stroke="#8f841a" stroke-width="1"/>
+<rect x="250" y="1150" width="62" height="15" rx="3" fill="#c62828"/>
+<text x="281.0" y="1161" font-size="10" font-weight="bold" fill="#fff" text-anchor="middle">↑ frame</text>
+<text x="320" y="1161" font-size="11" font-weight="bold" fill="#c62828" text-anchor="start">lights ~102 × 64 B = 6.4 KiB · entries ≤ 64 KiB · records ≤ 2 MiB</text>
+<rect x="240" y="1205" width="534" height="99" rx="8" fill="#fff8c2" stroke="#8f841a" stroke-width="1.6"/>
+<text x="507.0" y="1227" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">DDGI params, probes, BVH</text>
+<text x="507.0" y="1245" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[UNIFORM 304 B + STORAGE]</text>
+<line x1="240" y1="1254" x2="774" y2="1254" stroke="#8f841a" stroke-width="1"/>
+<rect x="250" y="1255" width="62" height="15" rx="3" fill="#c62828"/>
+<text x="281.0" y="1266" font-size="10" font-weight="bold" fill="#fff" text-anchor="middle">↑ frame</text>
+<text x="320" y="1266" font-size="11" font-weight="bold" fill="#c62828" text-anchor="start">params 304 B</text>
+<rect x="250" y="1275" width="62" height="15" rx="3" fill="#d76b00"/>
+<text x="281.0" y="1286" font-size="10" font-weight="bold" fill="#fff" text-anchor="middle">↑ load</text>
+<text x="320" y="1286" font-size="11" font-weight="bold" fill="#d76b00" text-anchor="start">BVH 32 B/node + 48 B/triangle per scene change</text>
+<rect x="802" y="995" width="290" height="95" rx="8" fill="#fbe3e3" stroke="#a04040" stroke-width="1.6"/>
+<text x="947.0" y="1017" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">camera_buffer</text>
+<text x="947.0" y="1035" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[UNIFORM 160 B]</text>
+<line x1="802" y1="1044" x2="1092" y2="1044" stroke="#a04040" stroke-width="1"/>
+<rect x="812" y="1045" width="62" height="15" rx="3" fill="#c62828"/>
+<text x="843.0" y="1056" font-size="10" font-weight="bold" fill="#fff" text-anchor="middle">↑ frame</text>
+<text x="882" y="1056" font-size="11" font-weight="bold" fill="#c62828" text-anchor="start">160 B opaque + 160 B</text>
+<text x="882" y="1072" font-size="11" font-weight="bold" fill="#c62828" text-anchor="start">  translucent</text>
+<rect x="802" y="1116" width="290" height="95" rx="8" fill="#fbe3e3" stroke="#a04040" stroke-width="1.6"/>
+<text x="947.0" y="1138" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">scene_buffer</text>
+<text x="947.0" y="1156" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[UNIFORM 256 B]</text>
+<line x1="802" y1="1165" x2="1092" y2="1165" stroke="#a04040" stroke-width="1"/>
+<rect x="812" y="1166" width="62" height="15" rx="3" fill="#c62828"/>
+<text x="843.0" y="1177" font-size="10" font-weight="bold" fill="#fff" text-anchor="middle">↑ frame</text>
+<text x="882" y="1177" font-size="11" font-weight="bold" fill="#c62828" text-anchor="start">256 B opaque + 256 B</text>
+<text x="882" y="1193" font-size="11" font-weight="bold" fill="#c62828" text-anchor="start">  translucent</text>
+<rect x="802" y="1237" width="290" height="79" rx="8" fill="#fbe3e3" stroke="#a04040" stroke-width="1.6"/>
+<text x="947.0" y="1259" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">bg_camera</text>
+<text x="947.0" y="1277" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[UNIFORM 128 B]</text>
+<line x1="802" y1="1286" x2="1092" y2="1286" stroke="#a04040" stroke-width="1"/>
+<rect x="812" y="1287" width="62" height="15" rx="3" fill="#c62828"/>
+<text x="843.0" y="1298" font-size="10" font-weight="bold" fill="#fff" text-anchor="middle">↑ frame</text>
+<text x="882" y="1298" font-size="11" font-weight="bold" fill="#c62828" text-anchor="start">128 B</text>
+<rect x="1120" y="995" width="290" height="110" rx="8" fill="#fff0d6" stroke="#b07a1e" stroke-width="1.6"/>
+<text x="1265.0" y="1017" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">RendererMesh buffers</text>
+<text x="1265.0" y="1035" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[VERTEX 24 B/vertex · INDEX u32 ·</text>
+<text x="1265.0" y="1050" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">  ResourceManager]</text>
+<line x1="1120" y1="1059" x2="1410" y2="1059" stroke="#b07a1e" stroke-width="1"/>
+<rect x="1130" y="1060" width="62" height="15" rx="3" fill="#d76b00"/>
+<text x="1161.0" y="1071" font-size="10" font-weight="bold" fill="#fff" text-anchor="middle">↑ load</text>
+<text x="1200" y="1071" font-size="11" font-weight="bold" fill="#d76b00" text-anchor="start">24 B/vertex + 4 B/index ×</text>
+<text x="1200" y="1087" font-size="11" font-weight="bold" fill="#d76b00" text-anchor="start">  1591 meshes</text>
+<rect x="1438" y="995" width="330" height="79" rx="8" fill="#fbe3e3" stroke="#a04040" stroke-width="1.6"/>
+<text x="1603.0" y="1017" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">per_draw</text>
+<text x="1603.0" y="1035" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[STORAGE · DrawTransform 48 B × 1800]</text>
+<line x1="1438" y1="1044" x2="1768" y2="1044" stroke="#a04040" stroke-width="1"/>
+<rect x="1448" y="1045" width="62" height="15" rx="3" fill="#c62828"/>
+<text x="1479.0" y="1056" font-size="10" font-weight="bold" fill="#fff" text-anchor="middle">↑ frame</text>
+<text x="1518" y="1056" font-size="11" font-weight="bold" fill="#c62828" text-anchor="start">≤ 1591 × 48 B = 74.6 KiB</text>
+<rect x="1438" y="1100" width="330" height="79" rx="8" fill="#fbe3e3" stroke="#a04040" stroke-width="1.6"/>
+<text x="1603.0" y="1122" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">previous_per_draw</text>
+<text x="1603.0" y="1140" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[STORAGE · DrawTransform 48 B × 1800]</text>
+<line x1="1438" y1="1149" x2="1768" y2="1149" stroke="#a04040" stroke-width="1"/>
+<rect x="1448" y="1150" width="62" height="15" rx="3" fill="#c62828"/>
+<text x="1479.0" y="1161" font-size="10" font-weight="bold" fill="#fff" text-anchor="middle">↑ frame</text>
+<text x="1518" y="1161" font-size="11" font-weight="bold" fill="#c62828" text-anchor="start">≤ 1591 × 48 B = 74.6 KiB</text>
+<rect x="2094" y="995" width="260" height="79" rx="8" fill="#fbe3e3" stroke="#a04040" stroke-width="1.6"/>
+<text x="2224.0" y="1017" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">ExposureParams</text>
+<text x="2224.0" y="1035" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[UNIFORM 48 B]</text>
+<line x1="2094" y1="1044" x2="2354" y2="1044" stroke="#a04040" stroke-width="1"/>
+<rect x="2104" y="1045" width="62" height="15" rx="3" fill="#c62828"/>
+<text x="2135.0" y="1056" font-size="10" font-weight="bold" fill="#fff" text-anchor="middle">↑ frame</text>
+<text x="2174" y="1056" font-size="11" font-weight="bold" fill="#c62828" text-anchor="start">48 B</text>
+<rect x="2366" y="995" width="220" height="53" rx="8" fill="#fff8c2" stroke="#8f841a" stroke-width="1.6"/>
+<text x="2476.0" y="1017" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">exposure_state</text>
+<text x="2476.0" y="1035" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[STORAGE 8 B · Rc-shared]</text>
+<rect x="2614" y="995" width="280" height="79" rx="8" fill="#fbe3e3" stroke="#a04040" stroke-width="1.6"/>
+<text x="2754.0" y="1017" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">TonemapParams</text>
+<text x="2754.0" y="1035" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[UNIFORM 32 B]</text>
+<line x1="2614" y1="1044" x2="2894" y2="1044" stroke="#a04040" stroke-width="1"/>
+<rect x="2624" y="1045" width="62" height="15" rx="3" fill="#c62828"/>
+<text x="2655.0" y="1056" font-size="10" font-weight="bold" fill="#fff" text-anchor="middle">↑ frame</text>
+<text x="2694" y="1056" font-size="11" font-weight="bold" fill="#c62828" text-anchor="start">32 B</text>
+<rect x="2922" y="995" width="738" height="53" rx="8" fill="#ffffff" stroke="#707070" stroke-width="1.6" stroke-dasharray="6 4"/>
+<text x="3291.0" y="1017" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">screenshot_readback</text>
+<text x="3291.0" y="1035" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[COPY_DST | MAP_READ · on capture]</text>
+<rect x="240" y="1404" width="1528" height="79" rx="8" fill="#e7ecef" stroke="#4d6776" stroke-width="1.6"/>
+<text x="1004.0" y="1426" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">7 · pass_pbr_opaque_render_pass</text>
+<text x="1004.0" y="1444" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[render pass · per material: pipeline + g1 · per batch: instanced draw_indexed · background triangle]</text>
+<line x1="240" y1="1453" x2="1768" y2="1453" stroke="#4d6776" stroke-width="1"/>
+<rect x="250" y="1454" width="62" height="15" rx="3" fill="#2e7d32"/>
+<text x="281.0" y="1465" font-size="10" font-weight="bold" fill="#fff" text-anchor="middle">loop</text>
+<text x="320" y="1465" font-size="11" font-weight="bold" fill="#2e7d32" text-anchor="start">GPU: attachments 32 B/px = 63.3 MiB (SSR on)</text>
+<rect x="1796" y="1404" width="270" height="53" rx="8" fill="#e7ecef" stroke="#4d6776" stroke-width="1.6"/>
+<text x="1931.0" y="1426" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">8–15 · Ssr … Bloom</text>
+<text x="1931.0" y="1444" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[7 passes]</text>
+<rect x="2094" y="1404" width="364.4000000000001" height="53" rx="8" fill="#e7ecef" stroke="#4d6776" stroke-width="1.6"/>
+<text x="2276.2" y="1426" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">16 · exposure</text>
+<text x="2276.2" y="1444" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[compute · dispatch(1, 1, 1)]</text>
+<rect x="2493.6" y="1404" width="400.4000000000001" height="79" rx="8" fill="#e7ecef" stroke="#4d6776" stroke-width="1.6"/>
+<text x="2693.8" y="1426" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">17 · tonemap</text>
+<text x="2693.8" y="1444" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[render pass · fullscreen triangle]</text>
+<line x1="2493.6" y1="1453" x2="2894.0" y2="1453" stroke="#4d6776" stroke-width="1"/>
+<rect x="2503.6" y="1454" width="62" height="15" rx="3" fill="#2e7d32"/>
+<text x="2534.6" y="1465" font-size="10" font-weight="bold" fill="#fff" text-anchor="middle">loop</text>
+<text x="2573.6" y="1465" font-size="11" font-weight="bold" fill="#2e7d32" text-anchor="start">GPU: 4 B/px read + 4 B/px write = 15.8 MiB</text>
+<rect x="2922" y="1404" width="280" height="53" rx="8" fill="#e7ecef" stroke="#4d6776" stroke-width="1.6"/>
+<text x="3062.0" y="1426" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">18–20 · Fxaa, Sharpen, Lens</text>
+<text x="3062.0" y="1444" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[render passes]</text>
+<rect x="3230" y="1404" width="170" height="53" rx="8" fill="#e7ecef" stroke="#4d6776" stroke-width="1.6"/>
+<text x="3315.0" y="1426" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">21 · Egui</text>
+<text x="3315.0" y="1444" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[render pass, Load]</text>
+<rect x="3415" y="1404" width="245" height="53" rx="8" fill="#e7ecef" stroke="#4d6776" stroke-width="1.6"/>
+<text x="3537.5" y="1426" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">copy_texture_to_buffer</text>
+<text x="3537.5" y="1444" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[on capture]</text>
+<line x1="1768" y1="1426" x2="1794" y2="1426" stroke="#8a8a8a" stroke-width="3" marker-end="url(#seq)"/>
+<line x1="2066" y1="1426" x2="2092" y2="1426" stroke="#8a8a8a" stroke-width="3" marker-end="url(#seq)"/>
+<line x1="2458.4" y1="1426" x2="2491.6" y2="1426" stroke="#8a8a8a" stroke-width="3" marker-end="url(#seq)"/>
+<line x1="2894.0" y1="1426" x2="2920" y2="1426" stroke="#8a8a8a" stroke-width="3" marker-end="url(#seq)"/>
+<line x1="3202" y1="1426" x2="3228" y2="1426" stroke="#8a8a8a" stroke-width="3" marker-end="url(#seq)"/>
+<line x1="3400" y1="1426" x2="3413" y2="1426" stroke="#8a8a8a" stroke-width="3" marker-end="url(#seq)"/>
+<rect x="240" y="1571" width="260" height="53" rx="8" fill="#fff8c2" stroke="#8f841a" stroke-width="1.6"/>
+<text x="370.0" y="1593" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">IBL irradiance + specular</text>
+<text x="370.0" y="1611" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[Rgba16Float]</text>
+<rect x="240" y="1650" width="260" height="53" rx="8" fill="#fbe3e3" stroke="#a04040" stroke-width="1.6"/>
+<text x="370.0" y="1672" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">shadow_map</text>
+<text x="370.0" y="1690" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[Depth16Unorm 4096²]</text>
+<rect x="240" y="1729" width="260" height="53" rx="8" fill="#fff8c2" stroke="#8f841a" stroke-width="1.6"/>
+<text x="370.0" y="1751" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">DDGI depth</text>
+<text x="370.0" y="1769" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[DdgiFrame.depth_view]</text>
+<rect x="514" y="1571" width="260" height="53" rx="8" fill="#efe3fa" stroke="#7444a0" stroke-width="1.6"/>
+<text x="644.0" y="1593" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">BRDF LUT</text>
+<text x="644.0" y="1611" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[pass texture]</text>
+<rect x="514" y="1650" width="260" height="53" rx="8" fill="#fbe3e3" stroke="#a04040" stroke-width="1.6"/>
+<text x="644.0" y="1672" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">punctual_shadow_atlas</text>
+<text x="644.0" y="1690" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[Depth16Unorm 4096²]</text>
+<rect x="514" y="1729" width="260" height="95" rx="8" fill="#fff0d6" stroke="#b07a1e" stroke-width="1.6"/>
+<text x="644.0" y="1751" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">material textures</text>
+<text x="644.0" y="1769" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[BC7 · g1 per material]</text>
+<line x1="514" y1="1778" x2="774" y2="1778" stroke="#b07a1e" stroke-width="1"/>
+<rect x="524" y="1779" width="62" height="15" rx="3" fill="#d76b00"/>
+<text x="555.0" y="1790" font-size="10" font-weight="bold" fill="#fff" text-anchor="middle">↑ load</text>
+<text x="594" y="1790" font-size="11" font-weight="bold" fill="#d76b00" text-anchor="start">BC7 1 B/px × 4/3 mips ×</text>
+<text x="594" y="1806" font-size="11" font-weight="bold" fill="#d76b00" text-anchor="start">  405 textures</text>
+<rect x="802" y="1571" width="290" height="53" rx="8" fill="#efe3fa" stroke="#7444a0" stroke-width="1.6"/>
+<text x="947.0" y="1593" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">opaque_target</text>
+<text x="947.0" y="1611" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[Rg11b10Ufloat | Rgba16Float]</text>
+<rect x="802" y="1650" width="290" height="53" rx="8" fill="#efe3fa" stroke="#7444a0" stroke-width="1.6"/>
+<text x="947.0" y="1672" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">ssr_surface + ssr_normal</text>
+<text x="947.0" y="1690" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[Rgba16Float + Rg16Float]</text>
+<rect x="1120" y="1571" width="290" height="53" rx="8" fill="#efe3fa" stroke="#7444a0" stroke-width="1.6"/>
+<text x="1265.0" y="1593" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">velocity_target</text>
+<text x="1265.0" y="1611" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[Rg16Float]</text>
+<rect x="1120" y="1650" width="290" height="53" rx="8" fill="#efe3fa" stroke="#7444a0" stroke-width="1.6"/>
+<text x="1265.0" y="1672" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">depth_target</text>
+<text x="1265.0" y="1690" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[Depth32Float]</text>
+<rect x="1438" y="1571" width="330" height="53" rx="8" fill="#efe3fa" stroke="#7444a0" stroke-width="1.6"/>
+<text x="1603.0" y="1593" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">ambient_target</text>
+<text x="1603.0" y="1611" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[Rgba16Float]</text>
+<rect x="1814" y="1571" width="252" height="53" rx="8" fill="#efe3fa" stroke="#7444a0" stroke-width="1.6"/>
+<text x="1940.0" y="1593" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">ssr_target</text>
+<text x="1940.0" y="1611" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[hdr_format · ← 8]</text>
+<rect x="1814" y="1642" width="252" height="53" rx="8" fill="#efe3fa" stroke="#7444a0" stroke-width="1.6"/>
+<text x="1940.0" y="1664" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">hdr_target</text>
+<text x="1940.0" y="1682" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[hdr_format · ← 9, 10]</text>
+<rect x="1814" y="1713" width="252" height="53" rx="8" fill="#efe3fa" stroke="#7444a0" stroke-width="1.6"/>
+<text x="1940.0" y="1735" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">depth_of_field_target</text>
+<text x="1940.0" y="1753" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[Rgba16Float, ¼ · ← 13]</text>
+<rect x="1814" y="1784" width="252" height="53" rx="8" fill="#efe3fa" stroke="#7444a0" stroke-width="1.6"/>
+<text x="1940.0" y="1806" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">motion_blur_target</text>
+<text x="1940.0" y="1824" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[hdr_format · ← 14]</text>
+<rect x="1814" y="1855" width="252" height="53" rx="8" fill="#efe3fa" stroke="#7444a0" stroke-width="1.6"/>
+<text x="1940.0" y="1877" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">bloom_target</text>
+<text x="1940.0" y="1895" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[hdr_format · ← 15]</text>
+<rect x="2614" y="1571" width="280" height="53" rx="8" fill="#efe3fa" stroke="#7444a0" stroke-width="1.6"/>
+<text x="2754.0" y="1593" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">ldr_target</text>
+<text x="2754.0" y="1611" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[Rgb10a2Unorm]</text>
+<rect x="2952" y="1571" width="250" height="71" rx="8" fill="#efe3fa" stroke="#7444a0" stroke-width="1.6"/>
+<text x="3077.0" y="1593" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">fxaa_target +</text>
+<text x="3077.0" y="1611" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">  sharpen_target</text>
+<text x="3077.0" y="1629" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[Rgb10a2Unorm]</text>
+<rect x="3320" y="1571" width="340" height="53" rx="8" fill="#efe3fa" stroke="#7444a0" stroke-width="1.6"/>
+<text x="3490.0" y="1593" font-size="14" font-weight="bold" fill="#111" text-anchor="middle">swapchain image</text>
+<text x="3490.0" y="1611" font-size="11" font-weight="normal" fill="#555" text-anchor="middle">[surface format]</text>
+<polyline points="1603.0,420 1603.0,508" fill="none" stroke="#222" stroke-width="1.6" marker-end="url(#head)"/>
+<rect x="1356" y="447.0" width="243" height="16" fill="#fff" fill-opacity="0.94"/>
+<text x="1595.0" y="458.0" font-size="11" font-weight="normal" fill="#222" text-anchor="end">query_two&lt;Transform, MeshRendering&gt;</text>
+<rect x="1457" y="463.0" width="142" height="16" fill="#fff" fill-opacity="0.94"/>
+<text x="1595.0" y="474.0" font-size="11" font-weight="normal" fill="#222" text-anchor="end">→ cull → sort by key</text>
+<polyline points="947.0,420 947.0,508" fill="none" stroke="#222" stroke-width="1.6" marker-end="url(#head)"/>
+<rect x="951" y="457.0" width="169" height="16" fill="#fff" fill-opacity="0.94"/>
+<text x="955.0" y="468.0" font-size="11" font-weight="normal" fill="#222" text-anchor="start">active_camera() → Camera</text>
+<polyline points="1603.0,603 1603.0,659" fill="none" stroke="#222" stroke-width="1.6" marker-end="url(#head)"/>
+<rect x="1607" y="624" width="115" height="16" fill="#fff" fill-opacity="0.94"/>
+<text x="1611.0" y="635" font-size="11" font-weight="normal" fill="#222" text-anchor="start">group equal keys</text>
+<polyline points="1603.0,754 1603.0,810" fill="none" stroke="#222" stroke-width="1.6" marker-end="url(#head)"/>
+<rect x="1607" y="775" width="189" height="16" fill="#fff" fill-opacity="0.94"/>
+<text x="1611.0" y="786" font-size="11" font-weight="normal" fill="#222" text-anchor="start">Draw.current, Draw.previous</text>
+<polyline points="1603.0,907 1603.0,995" fill="none" stroke="#222" stroke-width="1.6" marker-end="url(#head)"/>
+<rect x="1607" y="944.0" width="89" height="16" fill="#fff" fill-opacity="0.94"/>
+<text x="1611.0" y="955.0" font-size="11" font-weight="normal" fill="#222" text-anchor="start">write_buffer</text>
+<polyline points="947.0,561 947.0,995" fill="none" stroke="#222" stroke-width="1.6" marker-end="url(#head)"/>
+<rect x="951" y="944.0" width="89" height="16" fill="#fff" fill-opacity="0.94"/>
+<text x="955.0" y="955.0" font-size="11" font-weight="normal" fill="#222" text-anchor="start">write_buffer</text>
+<polyline points="788,420 788,1136 802,1136" fill="none" stroke="#222" stroke-width="1.6" marker-end="url(#head)"/>
+<rect x="595" y="457.0" width="189" height="16" fill="#fff" fill-opacity="0.94"/>
+<text x="780" y="468.0" font-size="11" font-weight="normal" fill="#222" text-anchor="end">fog, lights, shadow → Scene</text>
+<polyline points="2080,420 2080,1015 2094,1015" fill="none" stroke="#222" stroke-width="1.6" marker-end="url(#head)"/>
+<rect x="1914" y="457.0" width="162" height="16" fill="#fff" fill-opacity="0.94"/>
+<text x="2072" y="468.0" font-size="11" font-weight="normal" fill="#222" text-anchor="end">exposure, auto_exposure</text>
+<polyline points="2600,420 2600,1015 2614,1015" fill="none" stroke="#222" stroke-width="1.6" marker-end="url(#head)"/>
+<rect x="2541" y="457.0" width="55" height="16" fill="#fff" fill-opacity="0.94"/>
+<text x="2592" y="468.0" font-size="11" font-weight="normal" fill="#222" text-anchor="end">tonemap</text>
+<polyline points="400,1304 400,1404" fill="none" stroke="#222" stroke-width="1.6" marker-end="url(#head)"/>
+<rect x="404" y="1353.0" width="189" height="16" fill="#fff" fill-opacity="0.94"/>
+<text x="408" y="1364.0" font-size="11" font-weight="normal" fill="#222" text-anchor="start">g2 b0 · g0 b10–13, b15, b17</text>
+<polyline points="947.0,1316 947.0,1404" fill="none" stroke="#222" stroke-width="1.6" marker-end="url(#head)"/>
+<rect x="951" y="1353.0" width="196" height="16" fill="#fff" fill-opacity="0.94"/>
+<text x="955.0" y="1364.0" font-size="11" font-weight="normal" fill="#222" text-anchor="start">g0 b0, b7 · background g0 b0</text>
+<polyline points="1265.0,1105 1265.0,1404" fill="none" stroke="#222" stroke-width="1.6" marker-end="url(#head)"/>
+<rect x="1269" y="1353.0" width="176" height="16" fill="#fff" fill-opacity="0.94"/>
+<text x="1273.0" y="1364.0" font-size="11" font-weight="normal" fill="#222" text-anchor="start">vertex slots 0, 1 · index</text>
+<polyline points="1603.0,1179 1603.0,1404" fill="none" stroke="#222" stroke-width="1.6" marker-end="url(#head)"/>
+<rect x="1607" y="1353.0" width="68" height="16" fill="#fff" fill-opacity="0.94"/>
+<text x="1611.0" y="1364.0" font-size="11" font-weight="normal" fill="#222" text-anchor="start">g3 b0, b1</text>
+<polyline points="2224.0,1074 2224.0,1404" fill="none" stroke="#222" stroke-width="1.6" marker-end="url(#head)"/>
+<rect x="2228" y="1354.0" width="38" height="15" fill="#fff" fill-opacity="0.94"/>
+<text x="2232.0" y="1364.0" font-size="10" font-weight="normal" fill="#222" text-anchor="start">g0 b1</text>
+<polyline points="2410.0,1404 2410.0,1048" fill="none" stroke="#222" stroke-width="1.6" marker-end="url(#head)"/>
+<rect x="2414" y="1342.0" width="45" height="15" fill="#fff" fill-opacity="0.94"/>
+<text x="2418.0" y="1352.0" font-size="10" font-weight="normal" fill="#222" text-anchor="start">writes</text>
+<polyline points="2542.0,1048 2542.0,1404" fill="none" stroke="#222" stroke-width="1.6" marker-end="url(#head)"/>
+<rect x="2546" y="1362.0" width="38" height="15" fill="#fff" fill-opacity="0.94"/>
+<text x="2550.0" y="1372.0" font-size="10" font-weight="normal" fill="#222" text-anchor="start">g0 b3</text>
+<polyline points="2810.0,1074 2810.0,1404" fill="none" stroke="#222" stroke-width="1.6" marker-end="url(#head)"/>
+<rect x="2814" y="1354.0" width="38" height="15" fill="#fff" fill-opacity="0.94"/>
+<text x="2818.0" y="1364.0" font-size="10" font-weight="normal" fill="#222" text-anchor="start">g0 b2</text>
+<polyline points="370.0,1571 370.0,1483" fill="none" stroke="#222" stroke-width="1.6" marker-end="url(#head)"/>
+<rect x="374" y="1520.0" width="129" height="16" fill="#fff" fill-opacity="0.94"/>
+<text x="378.0" y="1531.0" font-size="11" font-weight="normal" fill="#222" text-anchor="start">g0 b1–16 · g1 b0–7</text>
+<polyline points="1265.0,1483 1265.0,1571" fill="none" stroke="#222" stroke-width="1.6" marker-end="url(#head)"/>
+<rect x="1269" y="1520.0" width="310" height="16" fill="#fff" fill-opacity="0.94"/>
+<text x="1273.0" y="1531.0" font-size="11" font-weight="normal" fill="#222" text-anchor="start">colour attachments 0–4 + depth: Clear → Store</text>
+<polyline points="1768,1597.5 1804,1597.5 1804,1457" fill="none" stroke="#222" stroke-width="1.6" marker-end="url(#head)"/>
+<rect x="1806" y="1521.0" width="81" height="15" fill="#fff" fill-opacity="0.94"/>
+<text x="1810" y="1531.0" font-size="10" font-weight="normal" fill="#222" text-anchor="start">read by 8–15</text>
+<polyline points="1958.0,1457 1958.0,1571" fill="none" stroke="#222" stroke-width="1.6" marker-end="url(#head)"/>
+<rect x="1962" y="1521.0" width="45" height="15" fill="#fff" fill-opacity="0.94"/>
+<text x="1966.0" y="1531.0" font-size="10" font-weight="normal" fill="#222" text-anchor="start">writes</text>
+<polyline points="2066,1873.5 2124,1873.5 2124,1457" fill="none" stroke="#222" stroke-width="1.6" marker-end="url(#head)"/>
+<polyline points="2066,1889.5 2523.6,1889.5 2523.6,1483" fill="none" stroke="#222" stroke-width="1.6" marker-end="url(#head)"/>
+<rect x="2128" y="1841.5" width="38" height="15" fill="#fff" fill-opacity="0.94"/>
+<text x="2132" y="1851.5" font-size="10" font-weight="normal" fill="#222" text-anchor="start">g0 b0</text>
+<rect x="2528" y="1841.5" width="38" height="15" fill="#fff" fill-opacity="0.94"/>
+<text x="2531.6" y="1851.5" font-size="10" font-weight="normal" fill="#222" text-anchor="start">g0 b0</text>
+<polyline points="2782.0,1483 2782.0,1571" fill="none" stroke="#222" stroke-width="1.6" marker-end="url(#head)"/>
+<rect x="2786" y="1521.0" width="45" height="15" fill="#fff" fill-opacity="0.94"/>
+<text x="2790.0" y="1531.0" font-size="10" font-weight="normal" fill="#222" text-anchor="start">writes</text>
+<polyline points="2894,1597.5 2936,1597.5 2936,1457" fill="none" stroke="#222" stroke-width="1.6" marker-end="url(#head)"/>
+<polyline points="3062.0,1457 3062.0,1571" fill="none" stroke="#222" stroke-width="1.6" marker-end="url(#head)"/>
+<rect x="3066" y="1533.0" width="45" height="15" fill="#fff" fill-opacity="0.94"/>
+<text x="3070.0" y="1543.0" font-size="10" font-weight="normal" fill="#222" text-anchor="start">writes</text>
+<polyline points="3186,1457 3186,1527.0 3340,1527.0 3340,1571" fill="none" stroke="#222" stroke-width="1.6" marker-end="url(#head)"/>
+<rect x="3190" y="1513.0" width="100" height="15" fill="#fff" fill-opacity="0.94"/>
+<text x="3194" y="1523.0" font-size="10" font-weight="normal" fill="#222" text-anchor="start">Lens: srgb_view</text>
+<polyline points="3370,1457 3370,1571" fill="none" stroke="#222" stroke-width="1.6" marker-end="url(#head)"/>
+<rect x="3374" y="1533.0" width="106" height="15" fill="#fff" fill-opacity="0.94"/>
+<text x="3378" y="1543.0" font-size="10" font-weight="normal" fill="#222" text-anchor="start">Egui: view, Load</text>
+<polyline points="3630,1571 3630,1457" fill="none" stroke="#222" stroke-width="1.6" marker-end="url(#head)"/>
+<rect x="3557" y="1521.0" width="69" height="15" fill="#fff" fill-opacity="0.94"/>
+<text x="3622" y="1531.0" font-size="10" font-weight="normal" fill="#222" text-anchor="end">on capture</text>
+<polyline points="3570,1404 3570,1048" fill="none" stroke="#222" stroke-width="1.6" marker-end="url(#head)"/>
+<rect x="3534" y="1354.0" width="32" height="15" fill="#fff" fill-opacity="0.94"/>
+<text x="3562" y="1364.0" font-size="10" font-weight="normal" fill="#222" text-anchor="end">copy</text>
+<polyline points="3202,534.5 3230,534.5" fill="none" stroke="#222" stroke-width="1.6" marker-end="url(#head)"/>
+<polyline points="3202,613.5 3230,613.5" fill="none" stroke="#222" stroke-width="1.6" marker-end="url(#head)"/>
+<text x="22" y="1952" font-size="14" font-weight="bold" fill="#111" text-anchor="start">Key</text>
+<rect x="22" y="1966" width="30" height="16" rx="3" fill="#e4f3e4" stroke="#3a7a3a" stroke-width="1.4"/>
+<text x="62" y="1978" font-size="12" font-weight="normal" fill="#111" text-anchor="start">Engine-owned</text>
+<rect x="352" y="1966" width="30" height="16" rx="3" fill="#fff0d6" stroke="#b07a1e" stroke-width="1.4"/>
+<text x="392" y="1978" font-size="12" font-weight="normal" fill="#111" text-anchor="start">ResourceManager-owned</text>
+<rect x="682" y="1966" width="30" height="16" rx="3" fill="#efe3fa" stroke="#7444a0" stroke-width="1.4"/>
+<text x="722" y="1978" font-size="12" font-weight="normal" fill="#111" text-anchor="start">Renderer State-owned</text>
+<rect x="1012" y="1966" width="30" height="16" rx="3" fill="#fbe3e3" stroke="#a04040" stroke-width="1.4"/>
+<text x="1052" y="1978" font-size="12" font-weight="normal" fill="#111" text-anchor="start">Pass-owned (Box&lt;dyn Pass&gt;)</text>
+<rect x="22" y="1990" width="30" height="16" rx="3" fill="#fff8c2" stroke="#8f841a" stroke-width="1.4"/>
+<text x="62" y="2002" font-size="12" font-weight="normal" fill="#111" text-anchor="start">Rc-shared between passes</text>
+<rect x="352" y="1990" width="30" height="16" rx="3" fill="#ffffff" stroke="#707070" stroke-width="1.4" stroke-dasharray="5 3"/>
+<text x="392" y="2002" font-size="12" font-weight="normal" fill="#111" text-anchor="start">per-frame local (render())</text>
+<rect x="682" y="1990" width="30" height="16" rx="3" fill="#e7ecef" stroke="#4d6776" stroke-width="1.4"/>
+<text x="722" y="2002" font-size="12" font-weight="normal" fill="#111" text-anchor="start">GPU command (render / compute pass, copy)</text>
+<polyline points="22,2022 52,2022" fill="none" stroke="#222" stroke-width="1.6" marker-end="url(#head)"/>
+<text x="62" y="2026" font-size="12" font-weight="normal" fill="#111" text-anchor="start">data flow, labelled (write_buffer, bind group slot, attachment)</text>
+<line x1="680" y1="2022" x2="710" y2="2022" stroke="#8a8a8a" stroke-width="3" marker-end="url(#seq)"/>
+<text x="720" y="2026" font-size="12" font-weight="normal" fill="#111" text-anchor="start">next command in recording order</text>
+<rect x="22" y="2039" width="62" height="15" rx="3" fill="#c62828"/>
+<text x="53.0" y="2050" font-size="10" font-weight="bold" fill="#fff" text-anchor="middle">↑ frame</text>
+<text x="94" y="2050" font-size="12" font-weight="normal" fill="#111" text-anchor="start">CPU → GPU bytes per frame</text>
+<rect x="662" y="2039" width="62" height="15" rx="3" fill="#d76b00"/>
+<text x="693.0" y="2050" font-size="10" font-weight="bold" fill="#fff" text-anchor="middle">↑ load</text>
+<text x="734" y="2050" font-size="12" font-weight="normal" fill="#111" text-anchor="start">CPU → GPU bytes per resource update (scene load, material edit)</text>
+<rect x="22" y="2063" width="62" height="15" rx="3" fill="#7b2fa3"/>
+<text x="53.0" y="2074" font-size="10" font-weight="bold" fill="#fff" text-anchor="middle">random</text>
+<text x="94" y="2074" font-size="12" font-weight="normal" fill="#111" text-anchor="start">bytes per frame via random lookup (handle → slot), ≥ 1 cache line each</text>
+<rect x="662" y="2063" width="62" height="15" rx="3" fill="#2e7d32"/>
+<text x="693.0" y="2074" font-size="10" font-weight="bold" fill="#fff" text-anchor="middle">loop</text>
+<text x="734" y="2074" font-size="12" font-weight="normal" fill="#111" text-anchor="start">bytes per frame via array loop (sequential)</text>
+</svg>
